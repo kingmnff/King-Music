@@ -41,7 +41,7 @@ fun KingBackground(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val angle = t * 2f * PI.toFloat()
+        val angle = t * 2.0 * PI
 
         drawRect(
             brush = Brush.verticalGradient(
@@ -53,24 +53,24 @@ fun KingBackground(
 
         softBlob(
             center = Offset(
-                w * (0.24f + 0.12f * sin(angle)),
-                h * (0.20f + 0.07f * cos(angle * 0.8f))
+                w * (0.24f + 0.12f * sin(angle).toFloat()),
+                h * (0.20f + 0.07f * cos(angle * 0.8).toFloat())
             ),
             radius = w * 0.66f,
             color = p.primary.copy(alpha = 0.26f)
         )
         softBlob(
             center = Offset(
-                w * (0.80f + 0.09f * cos(angle * 0.7f)),
-                h * (0.32f + 0.09f * sin(angle * 1.1f))
+                w * (0.80f + 0.09f * cos(angle * 0.7).toFloat()),
+                h * (0.32f + 0.09f * sin(angle * 1.1).toFloat())
             ),
             radius = w * 0.58f,
             color = p.secondary.copy(alpha = 0.22f)
         )
         softBlob(
             center = Offset(
-                w * (0.52f + 0.18f * sin(angle * 0.5f)),
-                h * (0.88f + 0.05f * cos(angle))
+                w * (0.52f + 0.18f * sin(angle * 0.5).toFloat()),
+                h * (0.88f + 0.05f * cos(angle).toFloat())
             ),
             radius = w * 0.74f,
             color = p.tertiary.copy(alpha = 0.14f)
@@ -79,7 +79,7 @@ fun KingBackground(
         when (theme) {
             KingTheme.GLASS -> {
                 // Slow diagonal sheen so the glass has something to sit on.
-                val sweep = (sin(angle * 0.5f) + 1f) / 2f
+                val sweep = (sin(angle * 0.5) + 1.0).toFloat() / 2f
                 drawLine(
                     brush = Brush.linearGradient(
                         listOf(
@@ -99,7 +99,7 @@ fun KingBackground(
                 val bars = 7
                 for (i in 0 until bars) {
                     val y = h * (0.12f + i * 0.13f)
-                    val pulse = (sin(angle + i * 0.9f) + 1f) / 2f
+                    val pulse = (sin(angle + i * 0.9) + 1.0).toFloat() / 2f
                     drawLine(
                         brush = Brush.horizontalGradient(
                             listOf(

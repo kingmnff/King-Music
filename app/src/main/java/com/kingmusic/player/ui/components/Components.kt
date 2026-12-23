@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -261,7 +262,7 @@ fun SongArtwork(
         if (model != null) {
             AsyncImage(
                 model = model,
-                contentDescription = song.title,
+                contentDescription = song?.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -408,8 +409,8 @@ fun BeatBars(
         val barW = size.width / (barCount * 1.7f)
         val gap = barW * 0.7f
         for (i in 0 until barCount) {
-            val a = sin(phase * 2f * PI.toFloat() + i * 0.45f) * 0.5f + 0.5f
-            val b = cos(phase * PI.toFloat() * 1.3f + i * 0.27f) * 0.5f + 0.5f
+            val a = (sin(phase * 2.0 * PI + i * 0.45) * 0.5 + 0.5).toFloat()
+            val b = (cos(phase * 2.0 * PI * 0.65 + i * 0.27) * 0.5 + 0.5).toFloat()
             val v = a * 0.6f + b * 0.4f
             val barH = (size.height * (0.14f + 0.86f * v * amplitude)).coerceAtLeast(2f)
             val x = i * (barW + gap)
