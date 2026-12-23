@@ -35,7 +35,18 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug and release APKs
-        run: ./gradlew assembleDebug assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee gradle-build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          echo "=== errors ==="
+          grep -nE "^e: |error:|What went wrong|Execution failed|> Task .* FAILED" gradle-build.log | head -n 80 || true
+          echo "=== context ==="
+          grep -nE "^e: " -A 4 gradle-build.log | head -n 120 || true
+          exit 1
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
