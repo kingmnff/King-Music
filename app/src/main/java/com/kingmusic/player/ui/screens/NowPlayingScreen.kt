@@ -164,6 +164,10 @@ fun NowPlayingScreen(
         if (showGestureHint) {
             hintVisible = true
             onHintShown()
+        }
+    }
+    LaunchedEffect(hintVisible) {
+        if (hintVisible) {
             delay(4200)
             hintVisible = false
         }
@@ -200,6 +204,14 @@ fun NowPlayingScreen(
             backdrop = backdrop,
             customImagePath = customBackgroundPath
         )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (theme.isLight) p.text.copy(alpha = 0.10f * stage)
+                    else Color.Black.copy(alpha = 0.42f * stage)
+                )
+        )
         NowPlayingVisualizer(
             style = visualizerStyle,
             envelope = envelope,
@@ -209,14 +221,6 @@ fun NowPlayingScreen(
             durationMs = state.durationMs,
             stage = stage,
             modifier = Modifier.fillMaxSize()
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    if (theme.isLight) p.text.copy(alpha = 0.10f * stage)
-                    else Color.Black.copy(alpha = 0.42f * stage)
-                )
         )
 
         Column(
