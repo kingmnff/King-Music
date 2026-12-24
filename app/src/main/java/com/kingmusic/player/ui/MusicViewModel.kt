@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kingmusic.player.KingApp
+import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.AudioEnvelope
 import com.kingmusic.player.data.BackdropStyle
 import com.kingmusic.player.data.EqualizerSettings
@@ -18,6 +19,7 @@ import com.kingmusic.player.data.VisualizerStyle
 import com.kingmusic.player.playback.MixState
 import com.kingmusic.player.playback.PlayerUiState
 import com.kingmusic.player.playback.toMediaItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +31,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -59,6 +63,9 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
 
     val accent: StateFlow<Int> = settingsRepo.accent
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val language: StateFlow<AppLanguage> = settingsRepo.language
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppLanguage.EN)
 
     val backdrop: StateFlow<BackdropStyle> = settingsRepo.backdrop
         .stateIn(viewModelScope, SharingStarted.Eagerly, BackdropStyle.AUTO)
@@ -130,6 +137,10 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
         viewModelScope.launch { settingsRepo.setAccent(index) }
     }
 
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch { settingsRepo.setLanguage(language) }
+    }
+
     fun setBackdrop(style: BackdropStyle) {
         viewModelScope.launch { settingsRepo.setBackdrop(style) }
     }
@@ -162,14 +173,26 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
     fun setEqualizer(value: EqualizerSettings) {
         val clean = value.normalized()
         _equalizer.value = clean
-        eqSendJob?.cancel()
-        eqSendJob = viewModelScope.launch {
-            delay(35)
-            sendEq(clean)
+        if (eqSendJob?.isActive != true) {
+            eqSendJob = viewModelScope.launch {
+                var lastSent: EqualizerSettings? = null
+                var idleTicks = 0
+                while (isActive && idleTicks < 6) {
+                    val current = _equalizer.value
+                    if (current != lastSent) {
+                        sendEq(current)
+                        lastSent = current
+                        idleTicks = 0
+                    } else {
+                        idleTicks++
+                    }
+                    delay(24)
+                }
+            }
         }
         eqPersistJob?.cancel()
         eqPersistJob = viewModelScope.launch {
-            delay(240)
+            delay(220)
             settingsRepo.setEqualizer(clean)
         }
     }
@@ -252,6 +275,16 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
         player.playQueue(items, startIndex.coerceIn(0, list.lastIndex), list.map { it.id.toString() })
     }
 
+    fun playNextSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        player.playNext(list.map { it.toMediaItem() })
+    }
+
+    fun addToQueueSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        player.addToQueue(list.map { it.toMediaItem() })
+    }
+
     fun shuffleAll(list: List<Song>) {
         if (list.isEmpty()) return
         if (!player.state.value.shuffle) player.toggleShuffle()
@@ -280,13 +313,46 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
                 TagWriter.write(app, song, title.trim(), artist.trim(), album.trim(), song.customArtwork)
             }.getOrElse { TagWriter.Result(false, it.message ?: "Tag write failed.") }
             _tagBusy.value = false
-            _tagReport.value = if (result.ok) {
-                "Saved to the file: ${result.message}"
-            } else {
-                "Could not update the file: ${result.message}"
+            val fa = language.value == AppLanguage.FA
+            _tagReport.value = when {
+                result.ok && fa -> "در فایل ذخیره شد: ${result.message}"
+                result.ok -> "Saved to the file: ${result.message}"
+                fa -> "امکان به‌روزرسانی فایل نبود: ${result.message}"
+                else -> "Could not update the file: ${result.message}"
             }
             if (result.ok) {
                 runCatching { repo.refresh() }
+            }
+        }
+    }
+
+    fun deleteSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        viewModelScope.launch {
+            val failed = mutableListOf<String>()
+            var deleted = 0
+            withContext(Dispatchers.IO) {
+                list.forEach { song ->
+                    val ok = runCatching {
+                        app.contentResolver.delete(song.uri, null, null) > 0
+                    }.getOrElse { false }
+                    if (ok) {
+                        deleted++
+                        runCatching { repo.clearOverride(song.id) }
+                    } else {
+                        failed += song.title
+                    }
+                }
+            }
+            if (deleted > 0) runCatching { repo.refresh() }
+            val fa = language.value == AppLanguage.FA
+            _tagReport.value = when {
+                failed.isEmpty() -> if (fa) "$deleted فایل حذف شد" else "$deleted deleted"
+                else -> if (fa) {
+                    "امکان حذف نبود: ${failed.joinToString("، ")}"
+                } else {
+                    "Could not delete: ${failed.joinToString(", ")}"
+                }
             }
         }
     }
@@ -306,9 +372,19 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
     }
 
     fun createPlaylistWithSong(name: String, songId: Long) {
+        createPlaylistWithSongs(name, listOf(songId))
+    }
+
+    fun createPlaylistWithSongs(name: String, songIds: List<Long>) {
         viewModelScope.launch {
             val id = repo.createPlaylist(name)
-            repo.addToPlaylist(id, songId)
+            songIds.forEach { repo.addToPlaylist(id, it) }
+        }
+    }
+
+    fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        viewModelScope.launch {
+            songIds.forEach { repo.addToPlaylist(playlistId, it) }
         }
     }
 

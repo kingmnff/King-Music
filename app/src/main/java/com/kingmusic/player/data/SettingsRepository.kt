@@ -36,11 +36,21 @@ enum class KingTheme(
     }
 }
 
+enum class AppLanguage(val key: String, val label: String, val nativeLabel: String) {
+    EN("en", "English", "English"),
+    FA("fa", "Persian", "فارسی");
+
+    companion object {
+        fun fromKey(key: String?): AppLanguage = entries.firstOrNull { it.key == key } ?: EN
+    }
+}
+
 enum class BackdropStyle(val key: String, val label: String) {
     AUTO("auto", "Theme"),
     AURORA("aurora", "Aurora"),
     INK("ink", "Deep ink"),
     GRID("grid", "Grid"),
+    GALAXY("galaxy", "Galaxy"),
     PHOTO("photo", "Photo");
 
     companion object {
@@ -83,6 +93,7 @@ class SettingsRepository(private val context: Context) {
 
     private val themeKey = stringPreferencesKey("theme")
     private val accentKey = intPreferencesKey("accent")
+    private val languageKey = stringPreferencesKey("language")
     private val backdropKey = stringPreferencesKey("backdrop")
     private val backgroundPathKey = stringPreferencesKey("backgroundPath")
     private val visualizerKey = stringPreferencesKey("visualizer")
@@ -101,6 +112,7 @@ class SettingsRepository(private val context: Context) {
         KingTheme.fromKey(it[themeKey])
     }
     val accent: Flow<Int> = context.dataStore.data.map { (it[accentKey] ?: 0).coerceIn(0, 2) }
+    val language: Flow<AppLanguage> = context.dataStore.data.map { AppLanguage.fromKey(it[languageKey]) }
     val backdrop: Flow<BackdropStyle> = context.dataStore.data.map {
         BackdropStyle.fromKey(it[backdropKey])
     }
@@ -149,6 +161,10 @@ class SettingsRepository(private val context: Context) {
         val value = index.coerceIn(0, 2)
         context.dataStore.edit { it[accentKey] = value }
         KingWidgetPrefs.updateAccent(context, value)
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.dataStore.edit { it[languageKey] = language.key }
     }
 
     suspend fun setBackdrop(style: BackdropStyle) {

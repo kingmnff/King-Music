@@ -1,11 +1,11 @@
 package com.kingmusic.player.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -45,9 +46,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingmusic.player.data.EqualizerSettings
@@ -55,6 +58,7 @@ import com.kingmusic.player.data.KingTheme
 import com.kingmusic.player.ui.components.GlowIcon
 import com.kingmusic.player.ui.components.KingChip
 import com.kingmusic.player.ui.components.KingToggle
+import com.kingmusic.player.ui.i18n.t
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.LocalKingTheme
 import com.kingmusic.player.ui.theme.chipShapeFor
@@ -147,13 +151,13 @@ fun EqualizerScreen(
             ) {
                 GlowIcon(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Close equalizer",
+                    contentDescription = t("Close equalizer"),
                     onClick = onClose
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "EQUALIZER",
+                        text = t("Equalizer"),
                         style = TextStyle(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -162,14 +166,14 @@ fun EqualizerScreen(
                         color = p.text
                     )
                     Text(
-                        text = eq.preset,
+                        text = if (eq.preset == "Custom") t("Custom") else t(eq.preset),
                         style = TextStyle(fontSize = 12.sp),
                         color = p.muted
                     )
                 }
                 GlowIcon(
                     icon = Icons.Rounded.RestartAlt,
-                    contentDescription = "Reset",
+                    contentDescription = t("Reset"),
                     onClick = {
                         onEqChange(
                             EqualizerSettings(
@@ -197,7 +201,7 @@ fun EqualizerScreen(
             ) {
                 eqPresets.forEach { preset ->
                     KingChip(
-                        text = preset.name,
+                        text = t(preset.name),
                         selected = eq.preset == preset.name,
                         onClick = {
                             onEqChange(
@@ -231,7 +235,7 @@ fun EqualizerScreen(
             ) {
                 Column {
                     Text(
-                        text = "RESPONSE CURVE",
+                        text = t("RESPONSE CURVE"),
                         style = TextStyle(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -251,38 +255,41 @@ fun EqualizerScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Vertical faders, scrollable on narrow screens.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                PreampFader(
-                    value = eq.preamp,
-                    enabled = eq.enabled,
-                    onChange = { v -> update { it.copy(preamp = v) } }
-                )
-                Spacer(Modifier.width(4.dp))
-                for (i in 0 until 10) {
-                    val v = eq.bands.getOrElse(i) { 0f }
-                    VerticalFader(
-                        value = v,
-                        range = -12f..12f,
-                        label = eqBandLabels[i],
-                        valueLabel = formatDb(v),
+            // Vertical faders, scrollable on narrow screens. Frequencies stay
+            // left-to-right even when the interface is in Persian (RTL).
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    PreampFader(
+                        value = eq.preamp,
                         enabled = eq.enabled,
-                        modifier = Modifier.width(32.dp),
-                        onChange = { nv ->
-                            update { cur ->
-                                cur.copy(
-                                    bands = cur.bands.toMutableList().also { it[i] = nv }
-                                )
-                            }
-                        }
+                        onChange = { v -> update { it.copy(preamp = v) } }
                     )
+                    Spacer(Modifier.width(4.dp))
+                    for (i in 0 until 10) {
+                        val v = eq.bands.getOrElse(i) { 0f }
+                        VerticalFader(
+                            value = v,
+                            range = -12f..12f,
+                            label = eqBandLabels[i],
+                            valueLabel = formatDb(v),
+                            enabled = eq.enabled,
+                            modifier = Modifier.width(32.dp),
+                            onChange = { nv ->
+                                update { cur ->
+                                    cur.copy(
+                                        bands = cur.bands.toMutableList().also { it[i] = nv }
+                                    )
+                                }
+                            }
+                        )
+                    }
                 }
             }
 
@@ -296,7 +303,7 @@ fun EqualizerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RotaryKnob(
-                    label = "BASS",
+                    label = t("Bass"),
                     value = eq.bass,
                     range = -12f..12f,
                     valueLabel = formatDb(eq.bass),
@@ -305,7 +312,7 @@ fun EqualizerScreen(
                     onChange = { v -> update { it.copy(bass = v) } }
                 )
                 RotaryKnob(
-                    label = "TREBLE",
+                    label = t("Treble"),
                     value = eq.treble,
                     range = -12f..12f,
                     valueLabel = formatDb(eq.treble),
@@ -314,7 +321,7 @@ fun EqualizerScreen(
                     onChange = { v -> update { it.copy(treble = v) } }
                 )
                 RotaryKnob(
-                    label = "SPACE",
+                    label = t("Space"),
                     value = eq.space,
                     range = 0f..1000f,
                     valueLabel = "${(eq.space / 10f).roundToInt()}%",
@@ -328,9 +335,9 @@ fun EqualizerScreen(
 
             Text(
                 text = if (eq.enabled) {
-                    "Bass, treble and space follow the filters your device exposes. If a control has no audible effect, the phone's audio hardware does not provide that effect."
+                    t("Bass, treble and space follow the filters your device exposes. If a control has no audible effect, the phone's audio hardware does not provide that effect.")
                 } else {
-                    "Effects are bypassed. Your curve is kept for next time."
+                    t("Effects are bypassed. Your curve is kept for next time.")
                 },
                 style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
                 color = p.muted,
@@ -447,11 +454,6 @@ private fun VerticalFader(
     val hard = isHardTheme(theme)
     val currentOnChange by rememberUpdatedState(onChange)
     val currentRange by rememberUpdatedState(range)
-    val shown by animateFloatAsState(
-        targetValue = value,
-        animationSpec = tween(90),
-        label = "fader"
-    )
     val span = (range.endInclusive - range.start).coerceAtLeast(0.001f)
     val zeroFraction = ((0f - range.start) / span).coerceIn(0f, 1f)
 
@@ -459,36 +461,38 @@ private fun VerticalFader(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = valueLabel,
-            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium),
-            color = if (enabled) p.text else p.muted.copy(alpha = 0.6f)
-        )
+        if (valueLabel.isNotEmpty()) {
+            Text(
+                text = valueLabel,
+                style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                color = if (enabled) p.text else p.muted.copy(alpha = 0.6f)
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(212.dp)
                 .pointerInput(Unit) {
-                    detectTapGestures { off ->
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
                         val h = size.height.coerceAtLeast(1).toFloat()
-                        val f = (1f - off.y / h).coerceIn(0f, 1f)
-                        currentOnChange((currentRange.start + f * span).coerceIn(currentRange.start, currentRange.endInclusive))
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragStart = { off ->
-                            val h = size.height.coerceAtLeast(1).toFloat()
-                            val f = (1f - off.y / h).coerceIn(0f, 1f)
-                            currentOnChange((currentRange.start + f * span).coerceIn(currentRange.start, currentRange.endInclusive))
-                        },
-                        onVerticalDrag = { change, _ ->
-                            val h = size.height.coerceAtLeast(1).toFloat()
-                            val f = (1f - change.position.y / h).coerceIn(0f, 1f)
-                            currentOnChange((currentRange.start + f * span).coerceIn(currentRange.start, currentRange.endInclusive))
+                        fun applyAt(y: Float) {
+                            val f = (1f - y / h).coerceIn(0f, 1f)
+                            val min = currentRange.start
+                            val max = currentRange.endInclusive
+                            currentOnChange((min + f * (max - min)).coerceIn(min, max))
                         }
-                    )
+                        applyAt(down.position.y)
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            applyAt(change.position.y)
+                            change.consume()
+                        }
+                    }
                 }
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -516,7 +520,7 @@ private fun VerticalFader(
                         strokeWidth = 1.dp.toPx()
                     )
                 }
-                val frac = ((shown - range.start) / span).coerceIn(0f, 1f)
+                val frac = ((value - range.start) / span).coerceIn(0f, 1f)
                 val yVal = bottom - spanY * frac
                 val yZero = bottom - spanY * zeroFraction
                 val lo = minOf(yVal, yZero)
@@ -611,7 +615,7 @@ private fun PreampFader(
         VerticalFader(
             value = value,
             range = -12f..0f,
-            label = "PRE",
+            label = t("PRE"),
             valueLabel = "",
             enabled = enabled,
             accent = p.muted,
@@ -636,12 +640,7 @@ private fun RotaryKnob(
     val currentOnChange by rememberUpdatedState(onChange)
     val currentValue by rememberUpdatedState(value)
     val span = (range.endInclusive - range.start).coerceAtLeast(0.001f)
-    val shown by animateFloatAsState(
-        targetValue = value,
-        animationSpec = tween(110),
-        label = "knob"
-    )
-    val frac = ((shown - range.start) / span).coerceIn(0f, 1f)
+    val frac = ((value - range.start) / span).coerceIn(0f, 1f)
 
     Column(
         modifier = modifier,
@@ -651,11 +650,22 @@ private fun RotaryKnob(
             modifier = Modifier
                 .size(96.dp)
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures { change, dragAmount ->
-                        change.consume()
-                        val next = (currentValue - dragAmount / 190.dp.toPx() * span)
-                            .coerceIn(range.start, range.endInclusive)
-                        currentOnChange(next)
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val startValue = currentValue
+                        val min = range.start
+                        val max = range.endInclusive
+                        val perPixel = span / 190.dp.toPx()
+                        down.consume()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val next = (startValue - (change.position.y - down.position.y) * perPixel)
+                                .coerceIn(min, max)
+                            currentOnChange(next)
+                            change.consume()
+                        }
                     }
                 },
             contentAlignment = Alignment.Center

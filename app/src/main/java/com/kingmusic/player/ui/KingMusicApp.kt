@@ -2,20 +2,28 @@ package com.kingmusic.player.ui
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,16 +40,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kingmusic.player.data.MusicRepository
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.data.TagWriter
-import com.kingmusic.player.playback.toMediaItem
 import com.kingmusic.player.ui.components.KingBottomBar
 import com.kingmusic.player.ui.components.KingTab
 import com.kingmusic.player.ui.components.MiniPlayer
+import com.kingmusic.player.ui.i18n.localizedString
+import com.kingmusic.player.ui.i18n.t
+import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.screens.AddToPlaylistDialog
 import com.kingmusic.player.ui.screens.EditSongDialog
 import com.kingmusic.player.ui.screens.EqualizerScreen
@@ -77,14 +89,15 @@ private fun requiredPermissions(): Array<String> {
 @Composable
 fun KingMusicApp(vm: MusicViewModel) {
     val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
 
     val theme by vm.theme.collectAsStateWithLifecycle()
     val accent by vm.accent.collectAsStateWithLifecycle()
+    val language by vm.language.collectAsStateWithLifecycle()
     val backdrop by vm.backdrop.collectAsStateWithLifecycle()
     val backgroundPath by vm.backgroundPath.collectAsStateWithLifecycle()
     val visualizer by vm.visualizer.collectAsStateWithLifecycle()
     val adaptiveFocus by vm.adaptiveFocus.collectAsStateWithLifecycle()
-    val eq by vm.equalizer.collectAsStateWithLifecycle()
     val songs by vm.songs.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val playlistTracks by vm.playlistTracks.collectAsStateWithLifecycle()
@@ -101,10 +114,13 @@ fun KingMusicApp(vm: MusicViewModel) {
     var nowPlayingOpen by remember { mutableStateOf(false) }
     var eqOpen by remember { mutableStateOf(false) }
     var mixOpen by remember { mutableStateOf(false) }
+    var selectionActive by remember { mutableStateOf(false) }
     var mixFirstSong by remember { mutableStateOf<Song?>(null) }
     var mixPickerFor by remember { mutableStateOf<Song?>(null) }
     var editingSongId by remember { mutableStateOf<Long?>(null) }
     var addingSongId by remember { mutableStateOf<Long?>(null) }
+    var pendingPlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var pendingDelete by remember { mutableStateOf<List<Song>>(emptyList()) }
     var hasPermission by remember { mutableStateOf(MusicRepository.hasAudioPermission(context)) }
     var gestureHint by remember { mutableStateOf(false) }
     var hintLoaded by remember { mutableStateOf(false) }
@@ -126,7 +142,10 @@ fun KingMusicApp(vm: MusicViewModel) {
                 vm.writeTags(pending.song, pending.title, pending.artist, pending.album)
             } else {
                 vm.noteTagMessage(
-                    "Storage permission is needed to write tags on this Android version. The edit is still saved inside KING MUSIC."
+                    localizedString(
+                        language,
+                        "Storage permission is needed to write tags on this Android version. The edit is still saved inside KING MUSIC."
+                    )
                 )
             }
         }
@@ -142,8 +161,25 @@ fun KingMusicApp(vm: MusicViewModel) {
                 vm.writeTags(pending.song, pending.title, pending.artist, pending.album)
             } else {
                 vm.noteTagMessage(
-                    "Writing file tags was cancelled. The edit is still saved inside KING MUSIC."
+                    localizedString(
+                        language,
+                        "Writing file tags was cancelled. The edit is still saved inside KING MUSIC."
+                    )
                 )
+            }
+        }
+    }
+
+    val deleteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingDelete
+        pendingDelete = emptyList()
+        if (pending.isNotEmpty()) {
+            if (result.resultCode == Activity.RESULT_OK) {
+                vm.deleteSongs(pending)
+            } else {
+                vm.noteTagMessage(localizedString(language, "Deletion cancelled."))
             }
         }
     }
@@ -155,15 +191,23 @@ fun KingMusicApp(vm: MusicViewModel) {
             val sender: IntentSender? = TagWriter.createWriteRequest(context, song.uri)
             if (sender == null) {
                 pendingTagWrite = null
-                vm.noteTagMessage("Android did not offer write access for this file. The edit is still saved inside KING MUSIC.")
+                vm.noteTagMessage(
+                    localizedString(
+                        language,
+                        "Android did not offer write access for this file. The edit is still saved inside KING MUSIC."
+                    )
+                )
             } else {
                 runCatching {
-                    writeRequestLauncher.launch(
-                        IntentSenderRequest.Builder(sender).build()
-                    )
+                    writeRequestLauncher.launch(IntentSenderRequest.Builder(sender).build())
                 }.onFailure {
                     pendingTagWrite = null
-                    vm.noteTagMessage(it.message ?: "Could not ask Android for write access.")
+                    vm.noteTagMessage(
+                        localizedString(
+                            language,
+                            it.message ?: "Could not ask Android for write access."
+                        )
+                    )
                 }
             }
         } else {
@@ -177,8 +221,59 @@ fun KingMusicApp(vm: MusicViewModel) {
         }
     }
 
+    fun requestDeleteSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val sender = runCatching {
+                MediaStore.createDeleteRequest(
+                    context.contentResolver,
+                    list.map { it.uri }
+                ).intentSender
+            }.getOrNull()
+            if (sender == null) {
+                val template = localizedString(language, "Could not delete: %s")
+                vm.noteTagMessage(template.format(list.joinToString(", ") { it.title }))
+                return
+            }
+            pendingDelete = list
+            runCatching {
+                deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+            }.onFailure {
+                pendingDelete = emptyList()
+                vm.noteTagMessage(localizedString(language, "Could not ask Android for write access."))
+            }
+        } else {
+            vm.deleteSongs(list)
+        }
+    }
+
+    fun shareSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        val uris = ArrayList<Uri>(list.map { it.uri })
+        val intent = Intent().apply {
+            action = if (uris.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND
+            type = "audio/*"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(context.contentResolver, "KING MUSIC", uris.first()).also { clip ->
+                uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+            }
+        }
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(intent, localizedString(language, "Share"))
+            )
+        }.onFailure {
+            vm.noteTagMessage(localizedString(language, "No app can share these files."))
+        }
+    }
+
     LaunchedEffect(hasPermission) {
         if (hasPermission) vm.refresh()
+    }
+
+    LaunchedEffect(tab) {
+        if (tab != KingTab.LIBRARY) selectionActive = false
     }
 
     DisposableEffect(Unit) {
@@ -235,7 +330,7 @@ fun KingMusicApp(vm: MusicViewModel) {
         playlistTracks.groupingBy { it.playlistId }.eachCount()
     }
 
-    KingThemeHost(theme = theme, accent = accent) {
+    KingThemeHost(theme = theme, accent = accent, language = language) {
         Box(modifier = Modifier.fillMaxSize()) {
             KingBackground(
                 theme = theme,
@@ -251,10 +346,24 @@ fun KingMusicApp(vm: MusicViewModel) {
                     .statusBarsPadding()
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    Crossfade(
+                    AnimatedContent(
                         targetState = tab,
-                        animationSpec = tween(durationMillis = 260),
-                        label = "tab"
+                        transitionSpec = {
+                            val moveRight = if (layoutDirection == LayoutDirection.Rtl) {
+                                targetState.ordinal < initialState.ordinal
+                            } else {
+                                targetState.ordinal > initialState.ordinal
+                            }
+                            val enter = slideInHorizontally(
+                                animationSpec = tween(360, easing = FastOutSlowInEasing)
+                            ) { full -> if (moveRight) full else -full } + fadeIn(tween(220))
+                            val exit = slideOutHorizontally(
+                                animationSpec = tween(360, easing = FastOutSlowInEasing)
+                            ) { full -> if (moveRight) -full / 3 else full / 3 } + fadeOut(tween(200))
+                            enter togetherWith exit
+                        },
+                        label = "tab",
+                        modifier = Modifier.fillMaxSize()
                     ) { currentTab ->
                         when (currentTab) {
                             KingTab.LIBRARY -> LibraryScreen(
@@ -269,11 +378,17 @@ fun KingMusicApp(vm: MusicViewModel) {
                                 onRescan = { vm.refresh() },
                                 onPlay = { list, index -> vm.playFrom(list, index) },
                                 onShuffleAll = { list -> vm.shuffleAll(list) },
+                                onPlayNextSongs = { list -> vm.playNextSongs(list) },
+                                onAddToQueueSongs = { list -> vm.addToQueueSongs(list) },
+                                onAddSongsToPlaylist = { list -> pendingPlaylistSongs = list },
+                                onRequestDeleteSongs = { list -> requestDeleteSongs(list) },
+                                onShareSongs = { list -> shareSongs(list) },
                                 onEditSong = { song -> editingSongId = song.id },
                                 onAddToPlaylist = { song -> addingSongId = song.id },
                                 onMixSong = { song -> mixPickerFor = song },
                                 onQueueIndex = { index -> vm.player.seekToQueueIndex(index) },
-                                onOpenPlaylists = { tabName = KingTab.PLAYLISTS.name }
+                                onOpenPlaylists = { tabName = KingTab.PLAYLISTS.name },
+                                onSelectionModeChange = { selectionActive = it }
                             )
 
                             KingTab.PLAYLISTS -> PlaylistsScreen(
@@ -296,6 +411,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                             KingTab.SETTINGS -> SettingsScreen(
                                 theme = theme,
                                 accent = accent,
+                                language = language,
                                 backdrop = backdrop,
                                 hasCustomBackground = backgroundPath != null,
                                 visualizer = visualizer,
@@ -304,6 +420,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                                 scanning = scanning,
                                 onSelectTheme = { vm.setTheme(it) },
                                 onSelectAccent = { vm.setAccent(it) },
+                                onSelectLanguage = { vm.setLanguage(it) },
                                 onSelectBackdrop = { vm.setBackdrop(it) },
                                 onPickBackground = { vm.setCustomBackground(it) },
                                 onClearBackground = { vm.clearCustomBackground() },
@@ -315,33 +432,35 @@ fun KingMusicApp(vm: MusicViewModel) {
                     }
                 }
 
-                if (mixState.active && !mixOpen) {
-                    MixActiveBar(
-                        mainTitle = mixMainSong?.title ?: "Track A",
-                        secondTitle = mixSecondSong?.title ?: "Track B",
-                        isPlaying = playerState.isPlaying,
-                        onOpen = { mixOpen = true },
-                        onToggle = { vm.player.toggle() },
-                        onEnd = { vm.endMix() }
+                if (!selectionActive) {
+                    if (mixState.active && !mixOpen) {
+                        MixActiveBar(
+                            mainTitle = mixMainSong?.title ?: t("Track A"),
+                            secondTitle = mixSecondSong?.title ?: t("Track B"),
+                            isPlaying = playerState.isPlaying,
+                            onOpen = { mixOpen = true },
+                            onToggle = { vm.player.toggle() },
+                            onEnd = { vm.endMix() }
+                        )
+                    }
+
+                    if (currentSong != null) {
+                        MiniPlayer(
+                            song = currentSong,
+                            state = playerState,
+                            onOpen = { nowPlayingOpen = true },
+                            onToggle = { vm.player.toggle() },
+                            onNext = { vm.player.next() },
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+
+                    KingBottomBar(
+                        selected = tab,
+                        onSelect = { tabName = it.name },
+                        modifier = Modifier.navigationBarsPadding()
                     )
                 }
-
-                if (currentSong != null) {
-                    MiniPlayer(
-                        song = currentSong,
-                        state = playerState,
-                        onOpen = { nowPlayingOpen = true },
-                        onToggle = { vm.player.toggle() },
-                        onNext = { vm.player.next() },
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-
-                KingBottomBar(
-                    selected = tab,
-                    onSelect = { tabName = it.name },
-                    modifier = Modifier.navigationBarsPadding()
-                )
             }
 
             AnimatedVisibility(
@@ -378,7 +497,11 @@ fun KingMusicApp(vm: MusicViewModel) {
                     onCycleVisualizer = { vm.cycleVisualizer() },
                     onRequestMix = { currentSong?.let { mixPickerFor = it } },
                     mixActive = mixState.active,
-                    onOpenMix = { if (mixState.active) mixOpen = true }
+                    onOpenMix = { if (mixState.active) mixOpen = true },
+                    onTapArtwork = {
+                        nowPlayingOpen = false
+                        tabName = KingTab.LIBRARY.name
+                    }
                 )
             }
 
@@ -387,6 +510,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(240)),
                 exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(200))
             ) {
+                val eq by vm.equalizer.collectAsStateWithLifecycle()
                 EqualizerScreen(
                     eq = eq,
                     onEqChange = { vm.setEqualizer(it) },
@@ -417,8 +541,6 @@ fun KingMusicApp(vm: MusicViewModel) {
             }
         }
 
-        // Registered after the screens so closing Now Playing wins over an inner
-        // library or playlist back handler while the player overlay is open.
         BackHandler(
             enabled = nowPlayingOpen && !eqOpen && !(mixState.active && mixOpen)
         ) {
@@ -457,11 +579,21 @@ fun KingMusicApp(vm: MusicViewModel) {
 
         addingSong?.let { song ->
             AddToPlaylistDialog(
-                song = song,
+                label = song.title,
                 playlists = playlists,
                 onPick = { playlistId -> vm.addToPlaylist(playlistId, song.id) },
                 onCreate = { name -> vm.createPlaylistWithSong(name, song.id) },
                 onDismiss = { addingSongId = null }
+            )
+        }
+
+        pendingPlaylistSongs?.let { list ->
+            AddToPlaylistDialog(
+                label = if (list.size == 1) list.first().title else tf("%d songs", list.size),
+                playlists = playlists,
+                onPick = { playlistId -> vm.addSongsToPlaylist(playlistId, list.map { it.id }) },
+                onCreate = { name -> vm.createPlaylistWithSongs(name, list.map { it.id }) },
+                onDismiss = { pendingPlaylistSongs = null }
             )
         }
 

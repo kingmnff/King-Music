@@ -18,14 +18,18 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.KingTheme
+import com.kingmusic.player.ui.i18n.LocalAppLanguage
 
 data class KingPalette(
     val bgTop: Color,
@@ -256,6 +260,7 @@ private fun animatedPalette(target: KingPalette): KingPalette {
 fun KingThemeHost(
     theme: KingTheme,
     accent: Int,
+    language: AppLanguage,
     content: @Composable () -> Unit
 ) {
     val p = animatedPalette(paletteFor(theme, accent))
@@ -325,7 +330,9 @@ fun KingThemeHost(
     CompositionLocalProvider(
         LocalKingPalette provides p,
         LocalKingFont provides family,
-        LocalKingTheme provides theme
+        LocalKingTheme provides theme,
+        LocalAppLanguage provides language,
+        LocalLayoutDirection provides if (language == AppLanguage.FA) LayoutDirection.Rtl else LayoutDirection.Ltr
     ) {
         MaterialTheme(
             colorScheme = scheme,

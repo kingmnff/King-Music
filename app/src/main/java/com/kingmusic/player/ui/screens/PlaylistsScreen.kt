@@ -46,6 +46,8 @@ import com.kingmusic.player.playback.PlayerUiState
 import com.kingmusic.player.ui.components.GlowIcon
 import com.kingmusic.player.ui.components.KingChip
 import com.kingmusic.player.ui.components.SongRow
+import com.kingmusic.player.ui.i18n.t
+import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import kotlinx.coroutines.flow.Flow
 
@@ -86,20 +88,20 @@ fun PlaylistsScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "PLAYLISTS",
+                        text = t("PLAYLISTS"),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
                         color = p.text
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Your own collections",
+                        text = t("Your own collections"),
                         style = TextStyle(fontSize = 12.sp),
                         color = p.muted
                     )
                 }
                 GlowIcon(
                     icon = Icons.Rounded.Add,
-                    contentDescription = "New playlist",
+                    contentDescription = t("New playlist"),
                     onClick = { creating = true },
                     tint = p.primary
                 )
@@ -115,7 +117,7 @@ fun PlaylistsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No playlists yet.\nTap + to create one, then add songs from their menu.",
+                        text = t("No playlists yet.\nTap + to create one, then add songs from their menu."),
                         style = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
                         color = p.muted,
                         textAlign = TextAlign.Center
@@ -138,7 +140,7 @@ fun PlaylistsScreen(
                                 IconButton(onClick = { menuOpen = true }) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = "Playlist menu",
+                                        contentDescription = t("Playlist menu"),
                                         tint = p.muted
                                     )
                                 }
@@ -147,14 +149,14 @@ fun PlaylistsScreen(
                                     onDismissRequest = { menuOpen = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Rename") },
+                                        text = { Text(t("Rename")) },
                                         onClick = {
                                             menuOpen = false
                                             renaming = playlist
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Delete") },
+                                        text = { Text(t("Delete")) },
                                         onClick = {
                                             menuOpen = false
                                             deleting = playlist
@@ -180,7 +182,7 @@ fun PlaylistsScreen(
             ) {
                 GlowIcon(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = t("Back"),
                     onClick = { openId = null }
                 )
                 Spacer(Modifier.width(10.dp))
@@ -193,14 +195,14 @@ fun PlaylistsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (songs.size == 1) "1 track" else "${songs.size} tracks",
+                        text = if (songs.size == 1) t("1 track") else tf("%d tracks", songs.size),
                         style = TextStyle(fontSize = 12.sp),
                         color = p.muted
                     )
                 }
                 GlowIcon(
                     icon = Icons.Rounded.Delete,
-                    contentDescription = "Delete playlist",
+                    contentDescription = t("Delete playlist"),
                     onClick = { deleting = open }
                 )
             }
@@ -212,13 +214,13 @@ fun PlaylistsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 KingChip(
-                    text = "Play all",
+                    text = t("Play all"),
                     selected = true,
                     icon = Icons.Rounded.PlayArrow,
                     onClick = { if (songs.isNotEmpty()) onPlay(songs, 0) }
                 )
                 KingChip(
-                    text = "Shuffle",
+                    text = t("Shuffle"),
                     selected = false,
                     icon = Icons.Rounded.Shuffle,
                     onClick = { if (songs.isNotEmpty()) onShuffleAll(songs) }
@@ -235,7 +237,7 @@ fun PlaylistsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "This playlist is empty.\nAdd songs from the library menu.",
+                        text = t("This playlist is empty.\nAdd songs from the library menu."),
                         style = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
                         color = p.muted,
                         textAlign = TextAlign.Center
@@ -265,9 +267,9 @@ fun PlaylistsScreen(
 
     if (creating) {
         PlaylistNameDialog(
-            title = "New playlist",
+            title = t("New playlist"),
             initial = "",
-            confirmLabel = "Create",
+            confirmLabel = t("Create"),
             onConfirm = onCreate,
             onDismiss = { creating = false }
         )
@@ -275,30 +277,30 @@ fun PlaylistsScreen(
 
     renaming?.let { playlist ->
         PlaylistNameDialog(
-            title = "Rename playlist",
+            title = t("Rename playlist"),
             initial = playlist.name,
-            confirmLabel = "Save",
+            confirmLabel = t("Save"),
             onConfirm = { onRename(playlist, it) },
             onDismiss = { renaming = null }
         )
     }
 
     deleting?.let { playlist ->
-        SheetScaffold(title = "Delete playlist", onDismiss = { deleting = null }) {
+        SheetScaffold(title = t("Delete playlist"), onDismiss = { deleting = null }) {
             Text(
-                text = "Remove \"${playlist.name}\"? The music files on your device stay untouched.",
+                text = tf("Remove \"%s\"? The music files on your device stay untouched.", playlist.name),
                 style = TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp),
                 color = p.text
             )
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KingChip(
-                    text = "Cancel",
+                    text = t("Cancel"),
                     selected = false,
                     onClick = { deleting = null }
                 )
                 KingChip(
-                    text = "Delete",
+                    text = t("Delete"),
                     selected = true,
                     onClick = {
                         onDelete(playlist)

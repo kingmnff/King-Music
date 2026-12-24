@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -26,6 +27,7 @@ import com.kingmusic.player.data.KingTheme
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 @Composable
@@ -100,6 +102,7 @@ fun KingBackground(
             BackdropStyle.AURORA -> drawBlobs(p, w, h, angle)
             BackdropStyle.INK -> drawInk(p, w, h, angle)
             BackdropStyle.GRID -> drawGrid(p, w, h, angle)
+            BackdropStyle.GALAXY -> drawGalaxy(p, w, h, angle)
             null -> when (theme) {
                 KingTheme.GLASS -> {
                     drawBlobs(p, w, h, angle)
@@ -246,6 +249,51 @@ private fun DrawScope.drawBlobs(
         radius = w * 0.74f,
         color = p.tertiary.copy(alpha = 0.13f * strength * scale)
     )
+}
+
+private fun DrawScope.drawGalaxy(p: KingPalette, w: Float, h: Float, angle: Double) {
+    // Very slow nebula drift under a fine field of dust.
+    val driftA = (sin(angle * 0.5) + 1.0).toFloat() / 2f
+    val driftB = (cos(angle * 0.35) + 1.0).toFloat() / 2f
+    softBlob(
+        center = Offset(w * (0.22f + 0.10f * driftA), h * (0.22f + 0.05f * driftB)),
+        radius = w * 0.85f,
+        color = p.primary.copy(alpha = if (p.text.luminance() > 0.5f) 0.12f else 0.06f)
+    )
+    softBlob(
+        center = Offset(w * (0.82f - 0.10f * driftB), h * (0.72f - 0.04f * driftA)),
+        radius = w * 0.80f,
+        color = p.secondary.copy(alpha = if (p.text.luminance() > 0.5f) 0.10f else 0.05f)
+    )
+
+    val dustBase = if (p.text.luminance() > 0.5f) Color.White else p.text
+    val drift = (angle * 0.045).toFloat()
+    for (i in 0 until 72) {
+        val seedX = (sin(i * 12.9898 + 4.1) * 43758.5453).let { it - floor(it) }.toFloat()
+        val seedY = (sin(i * 78.233 + 1.7) * 12543.1337).let { it - floor(it) }.toFloat()
+        val speed = 0.45f + (i % 4) * 0.18f
+        var x = seedX + drift * speed
+        x -= floor(x.toDouble()).toFloat()
+        var y = seedY - drift * speed * 0.55f
+        y -= floor(y.toDouble()).toFloat()
+        val twinkle = (sin(angle * 2.2 + i * 1.37) + 1.0).toFloat() / 2f
+        val alpha = ((0.08f + 0.34f * twinkle) * if (i % 6 == 0) 1f else 0.55f)
+            .let { if (p.text.luminance() > 0.5f) it else it * 0.55f }
+        val radius = (0.65f + (i % 4) * 0.32f).dp.toPx()
+        val center = Offset(x * w, y * h)
+        drawCircle(
+            color = dustBase.copy(alpha = alpha.coerceIn(0f, 0.72f)),
+            radius = radius,
+            center = center
+        )
+        if (i % 9 == 0) {
+            drawCircle(
+                color = p.glow.copy(alpha = 0.05f * twinkle),
+                radius = radius * 5f,
+                center = center
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawInk(p: KingPalette, w: Float, h: Float, angle: Double) {

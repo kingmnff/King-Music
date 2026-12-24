@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -35,6 +36,10 @@ import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.BackdropStyle
 import com.kingmusic.player.data.KingTheme
 import com.kingmusic.player.data.VisualizerStyle
@@ -51,6 +57,8 @@ import com.kingmusic.player.ui.components.GlassPanel
 import com.kingmusic.player.ui.components.KingChip
 import com.kingmusic.player.ui.components.KingToggle
 import com.kingmusic.player.ui.components.SectionTitle
+import com.kingmusic.player.ui.i18n.t
+import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.LocalKingTheme
 import com.kingmusic.player.ui.theme.accentPreviewColors
@@ -63,6 +71,7 @@ import com.kingmusic.player.ui.theme.paletteFor
 fun SettingsScreen(
     theme: KingTheme,
     accent: Int,
+    language: AppLanguage,
     backdrop: BackdropStyle,
     hasCustomBackground: Boolean,
     visualizer: VisualizerStyle,
@@ -71,6 +80,7 @@ fun SettingsScreen(
     scanning: Boolean,
     onSelectTheme: (KingTheme) -> Unit,
     onSelectAccent: (Int) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSelectBackdrop: (BackdropStyle) -> Unit,
     onPickBackground: (Uri) -> Unit,
     onClearBackground: () -> Unit,
@@ -80,6 +90,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
+    var showLanguage by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -98,20 +109,48 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = "SETTINGS",
-            style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
-            color = p.text
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "Make KING MUSIC feel like yours",
-            style = TextStyle(fontSize = 12.sp),
-            color = p.muted
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val langShape = RoundedCornerShape(50)
+            Row(
+                modifier = Modifier
+                    .clip(langShape)
+                    .background(p.cardStrong)
+                    .border(1.dp, p.border, langShape)
+                    .clickable { showLanguage = true }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Language,
+                    contentDescription = t("Language"),
+                    tint = p.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = language.nativeLabel,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    color = p.text
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = t("SETTINGS"),
+                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
+                    color = p.text
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = t("Make KING MUSIC feel like yours"),
+                    style = TextStyle(fontSize = 12.sp),
+                    color = p.muted
+                )
+            }
+        }
 
         Spacer(Modifier.height(18.dp))
-        SectionTitle("Theme")
+        SectionTitle(t("Theme"))
         Spacer(Modifier.height(10.dp))
 
         KingTheme.entries.chunked(2).forEach { pair ->
@@ -133,7 +172,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        SectionTitle("Accent")
+        SectionTitle(t("Accent"))
         Spacer(Modifier.height(10.dp))
 
         Row(
@@ -158,7 +197,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Backdrop")
+        SectionTitle(t("Backdrop"))
         Spacer(Modifier.height(10.dp))
 
         Row(
@@ -169,7 +208,7 @@ fun SettingsScreen(
         ) {
             BackdropStyle.entries.forEach { style ->
                 KingChip(
-                    text = style.label,
+                    text = t(style.label),
                     selected = backdrop == style,
                     onClick = {
                         if (style == BackdropStyle.PHOTO && !hasCustomBackground) {
@@ -189,14 +228,14 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             KingChip(
-                text = if (hasCustomBackground) "Change photo" else "Choose photo",
+                text = if (hasCustomBackground) t("Change photo") else t("Choose photo"),
                 selected = false,
                 icon = Icons.Rounded.PhotoLibrary,
                 onClick = launchPicker
             )
             if (hasCustomBackground) {
                 KingChip(
-                    text = "Remove photo",
+                    text = t("Remove photo"),
                     selected = false,
                     icon = Icons.Rounded.Delete,
                     onClick = onClearBackground
@@ -205,7 +244,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Visualizer")
+        SectionTitle(t("Visualizer"))
         Spacer(Modifier.height(10.dp))
 
         Row(
@@ -216,7 +255,7 @@ fun SettingsScreen(
         ) {
             VisualizerStyle.entries.forEach { style ->
                 KingChip(
-                    text = style.label,
+                    text = t(style.label),
                     selected = visualizer == style,
                     icon = when (style) {
                         VisualizerStyle.BARS -> Icons.Rounded.BarChart
@@ -230,26 +269,26 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "The visualizer is driven by samples decoded from the song itself — no microphone or recording permission is used.",
+            text = t("The visualizer is driven by samples decoded from the song itself — no microphone or recording permission is used."),
             style = TextStyle(fontSize = 11.5.sp, lineHeight = 17.sp),
             color = p.muted
         )
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Focus mode")
+        SectionTitle(t("Focus mode"))
         Spacer(Modifier.height(10.dp))
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Auto-dim & bass glow",
+                        text = t("Auto-dim & bass glow"),
                         style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
                         color = p.text
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "After five seconds of playback, the screen gently dims while the bass drives brighter colour. Touching the screen or pausing wakes it up.",
+                        text = t("After five seconds of playback, the screen gently dims while the bass drives brighter colour. Touching the screen or pausing wakes it up."),
                         style = TextStyle(fontSize = 11.5.sp, lineHeight = 17.sp),
                         color = p.muted
                     )
@@ -263,18 +302,19 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Library")
+        SectionTitle(t("Library"))
         Spacer(Modifier.height(10.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (songCount == 1) "1 track found on this device" else "$songCount tracks found on this device",
+                text = if (songCount == 1) t("1 track found on this device")
+                else tf("%d tracks found on this device", songCount),
                 style = TextStyle(fontSize = 13.sp),
                 color = p.muted,
                 modifier = Modifier.weight(1f)
             )
             KingChip(
-                text = if (scanning) "Scanning…" else "Rescan",
+                text = if (scanning) t("Scanning…") else t("Rescan"),
                 selected = false,
                 icon = Icons.Rounded.Refresh,
                 onClick = onRescan
@@ -282,33 +322,44 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Privacy & security")
+        SectionTitle(t("Privacy & security"))
         Spacer(Modifier.height(10.dp))
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
             Text(
-                text = "KING MUSIC is local-first: no account, no ads, no internet permission and no microphone. Only your audio library and the playback notification are requested. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled.",
+                text = t("KING MUSIC is local-first: no account, no ads, no internet permission and no microphone. Only your audio library and the playback notification are requested. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled."),
                 style = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
                 color = p.muted
             )
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("About")
+        SectionTitle(t("About"))
         Spacer(Modifier.height(10.dp))
 
         Text(
-            text = "KING MUSIC 1.2",
+            text = "KING MUSIC 1.3",
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             color = p.text
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "A local-first music player built for long evenings and loud bass.",
+            text = t("A local-first music player built for long evenings and loud bass."),
             style = TextStyle(fontSize = 12.sp),
             color = p.muted
         )
         Spacer(Modifier.height(30.dp))
+    }
+
+    if (showLanguage) {
+        LanguageDialog(
+            current = language,
+            onSelect = {
+                onSelectLanguage(it)
+                showLanguage = false
+            },
+            onDismiss = { showLanguage = false }
+        )
     }
 }
 
@@ -344,7 +395,6 @@ private fun ThemeCard(
                     )
                 )
         ) {
-            // A tiny sample of the theme's control shapes.
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -364,7 +414,7 @@ private fun ThemeCard(
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selected",
+                    contentDescription = null,
                     tint = preview.onAccent,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -376,7 +426,7 @@ private fun ThemeCard(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = theme.label,
+                text = t(theme.label),
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                 color = p.text,
                 maxLines = 1,
@@ -394,7 +444,7 @@ private fun ThemeCard(
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            text = theme.blurb,
+            text = t(theme.blurb),
             style = TextStyle(fontSize = 10.5.sp, lineHeight = 14.sp),
             color = p.muted,
             maxLines = 2

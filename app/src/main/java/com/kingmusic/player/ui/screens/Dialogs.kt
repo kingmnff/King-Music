@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,18 +39,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.PlaylistEntity
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.ui.components.GlassPanel
 import com.kingmusic.player.ui.components.KingChip
+import com.kingmusic.player.ui.components.KingToggle
 import com.kingmusic.player.ui.components.SongArtwork
+import com.kingmusic.player.ui.components.formatDuration
+import com.kingmusic.player.ui.i18n.t
+import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.theme.LocalKingPalette
 
 @Composable
@@ -87,6 +93,30 @@ private fun FieldBox(
 }
 
 @Composable
+private fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val p = LocalKingPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = p.onAccent
+        )
+    }
+}
+
+@Composable
 fun EditSongDialog(
     song: Song,
     tagBusy: Boolean = false,
@@ -108,7 +138,7 @@ fun EditSongDialog(
         if (uri != null) onPickArtwork(uri)
     }
 
-    SheetScaffold(title = "Edit track", onDismiss = onDismiss) {
+    SheetScaffold(title = t("Edit track"), onDismiss = onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SongArtwork(
                 song = song,
@@ -118,14 +148,14 @@ fun EditSongDialog(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Cover art",
+                    text = t("Cover art"),
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = p.text
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KingChip(
-                        text = "Change",
+                        text = t("Change"),
                         selected = true,
                         icon = Icons.Rounded.Image,
                         onClick = {
@@ -140,29 +170,29 @@ fun EditSongDialog(
 
         Spacer(Modifier.height(14.dp))
 
-        FieldBox(value = title, onChange = { title = it }, label = "Title")
+        FieldBox(value = title, onChange = { title = it }, label = t("Title"))
         Spacer(Modifier.height(10.dp))
-        FieldBox(value = artist, onChange = { artist = it }, label = "Artist")
+        FieldBox(value = artist, onChange = { artist = it }, label = t("Artist"))
         Spacer(Modifier.height(10.dp))
-        FieldBox(value = album, onChange = { album = it }, label = "Album")
+        FieldBox(value = album, onChange = { album = it }, label = t("Album"))
 
         if (onTagWrite != null) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Also write into the file's tags",
+                        text = t("Also write into the file's tags"),
                         style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                         color = p.text
                     )
                     Text(
-                        text = "Updates the title, artist, album and (if changed) the cover inside the original MP3, FLAC or M4A file. Android may ask you to allow editing this file.",
+                        text = t("Updates the title, artist, album and (if changed) the cover inside the original MP3, FLAC or M4A file. Android may ask you to allow editing this file."),
                         style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
                         color = p.muted
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                com.kingmusic.player.ui.components.KingToggle(
+                KingToggle(
                     checked = writeTags,
                     onCheckedChange = { writeTags = it },
                     enabled = !tagBusy
@@ -179,7 +209,7 @@ fun EditSongDialog(
         ) {
             if (song.edited) {
                 KingChip(
-                    text = "Reset",
+                    text = t("Reset"),
                     selected = false,
                     icon = Icons.Rounded.Restore,
                     onClick = {
@@ -189,7 +219,7 @@ fun EditSongDialog(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Box(
+            Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
@@ -201,22 +231,20 @@ fun EditSongDialog(
                         onDismiss()
                     }
                     .padding(horizontal = 20.dp, vertical = 11.dp),
-                contentAlignment = Alignment.Center
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = p.onAccent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (tagBusy) "Saving…" else "Save",
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                        color = p.onAccent
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = p.onAccent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (tagBusy) t("Saving…") else t("Save"),
+                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    color = p.onAccent
+                )
             }
         }
     }
@@ -224,7 +252,7 @@ fun EditSongDialog(
 
 @Composable
 fun AddToPlaylistDialog(
-    song: Song,
+    label: String,
     playlists: List<PlaylistEntity>,
     onPick: (Long) -> Unit,
     onCreate: (String) -> Unit,
@@ -233,9 +261,9 @@ fun AddToPlaylistDialog(
     val p = LocalKingPalette.current
     var newName by remember { mutableStateOf("") }
 
-    SheetScaffold(title = "Add to playlist", onDismiss = onDismiss) {
+    SheetScaffold(title = t("Add to playlist"), onDismiss = onDismiss) {
         Text(
-            text = song.title,
+            text = label,
             style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
             color = p.text,
             maxLines = 1,
@@ -245,7 +273,7 @@ fun AddToPlaylistDialog(
 
         if (playlists.isEmpty()) {
             Text(
-                text = "No playlists yet — make one below.",
+                text = t("No playlists yet — make one below."),
                 style = TextStyle(fontSize = 12.5.sp),
                 color = p.muted
             )
@@ -307,7 +335,7 @@ fun AddToPlaylistDialog(
                         Box {
                             if (newName.isEmpty()) {
                                 Text(
-                                    text = "New playlist name",
+                                    text = t("New playlist name"),
                                     style = TextStyle(fontSize = 13.sp),
                                     color = p.muted
                                 )
@@ -331,7 +359,7 @@ fun AddToPlaylistDialog(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Text(
-                    text = "Create",
+                    text = t("Create"),
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = p.onAccent
                 )
@@ -352,28 +380,18 @@ fun PlaylistNameDialog(
     var name by remember { mutableStateOf(initial) }
 
     SheetScaffold(title = title, onDismiss = onDismiss) {
-        FieldBox(value = name, onChange = { name = it }, label = "Name")
+        FieldBox(value = name, onChange = { name = it }, label = t("Name"))
         Spacer(Modifier.height(16.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
-                .clickable {
-                    if (name.isNotBlank()) {
-                        onConfirm(name)
-                        onDismiss()
-                    }
+        PrimaryButton(
+            text = confirmLabel,
+            onClick = {
+                if (name.isNotBlank()) {
+                    onConfirm(name)
+                    onDismiss()
                 }
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = confirmLabel,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = p.onAccent
-            )
-        }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -402,7 +420,7 @@ fun PlaylistListPanel(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (count == 1) "1 track" else "$count tracks",
+                    text = if (count == 1) t("1 track") else tf("%d tracks", count),
                     style = TextStyle(fontSize = 12.sp),
                     color = p.muted
                 )
@@ -412,34 +430,184 @@ fun PlaylistListPanel(
     }
 }
 
-
-
 @Composable
 fun TagReportDialog(
     message: String,
     onDismiss: () -> Unit
 ) {
     val p = LocalKingPalette.current
-    SheetScaffold(title = "File tags", onDismiss = onDismiss) {
+    SheetScaffold(title = t("Notice"), onDismiss = onDismiss) {
         Text(
             text = message,
             style = TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp),
             color = p.text
         )
         Spacer(Modifier.height(16.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
-                .clickable(onClick = onDismiss)
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
+        PrimaryButton(
+            text = t("OK"),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+fun LanguageDialog(
+    current: AppLanguage,
+    onSelect: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = LocalKingPalette.current
+    SheetScaffold(title = t("Choose language"), onDismiss = onDismiss) {
+        AppLanguage.entries.forEach { language ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (language == current) p.primary.copy(alpha = 0.14f) else p.card)
+                    .clickable { onSelect(language) }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = language.nativeLabel,
+                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                    color = p.text,
+                    modifier = Modifier.weight(1f)
+                )
+                if (language == current) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = p.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        PrimaryButton(
+            text = t("Close"),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+fun SongInfoDialog(
+    song: Song,
+    onDismiss: () -> Unit
+) {
+    val p = LocalKingPalette.current
+    SheetScaffold(title = t("Info"), onDismiss = onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SongArtwork(
+                song = song,
+                modifier = Modifier.size(64.dp),
+                corner = 16.dp
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = song.title,
+                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                    color = p.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = song.artist,
+                    style = TextStyle(fontSize = 12.sp),
+                    color = p.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        InfoRow(t("Album"), song.album)
+        InfoRow(t("Duration"), formatDuration(song.durationMs))
+        InfoRow(t("Folder"), song.folderName)
+        if (song.folderPath.isNotBlank()) {
+            InfoRow(t("Location"), song.folderPath)
+        }
+        InfoRow(
+            t("File tags"),
+            if (song.edited) t("Edited inside KING MUSIC") else t("Original file tags")
+        )
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton(
+            text = t("Close"),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    val p = LocalKingPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Text(
+            text = label,
+            style = TextStyle(fontSize = 12.sp),
+            color = p.muted,
+            modifier = Modifier.width(96.dp)
+        )
+        Text(
+            text = value,
+            style = TextStyle(fontSize = 12.5.sp),
+            color = p.text,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+fun AlbumArtDialog(
+    song: Song,
+    onDismiss: () -> Unit
+) {
+    val p = LocalKingPalette.current
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        GlassPanel(
+            modifier = Modifier.fillMaxWidth(),
+            corner = 26.dp,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
         ) {
+            SongArtwork(
+                song = song,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+                corner = 20.dp
+            )
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = "OK",
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = p.onAccent
+                text = song.title,
+                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.artist,
+                style = TextStyle(fontSize = 12.sp),
+                color = p.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = t("Close preview"),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

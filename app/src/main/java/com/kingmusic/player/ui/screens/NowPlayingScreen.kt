@@ -86,6 +86,7 @@ import com.kingmusic.player.ui.components.PlayPauseButton
 import com.kingmusic.player.ui.components.SectionTitle
 import com.kingmusic.player.ui.components.SongArtwork
 import com.kingmusic.player.ui.components.formatDuration
+import com.kingmusic.player.ui.i18n.t
 import com.kingmusic.player.ui.theme.KingBackground
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.cornerFor
@@ -125,6 +126,7 @@ fun NowPlayingScreen(
     onRequestMix: () -> Unit,
     mixActive: Boolean,
     onOpenMix: () -> Unit,
+    onTapArtwork: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
@@ -208,8 +210,8 @@ fun NowPlayingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    if (theme.isLight) p.text.copy(alpha = 0.10f * stage)
-                    else Color.Black.copy(alpha = 0.42f * stage)
+                    if (theme.isLight) p.text.copy(alpha = 0.24f * stage)
+                    else Color.Black.copy(alpha = 0.62f * stage)
                 )
         )
         NowPlayingVisualizer(
@@ -226,6 +228,7 @@ fun NowPlayingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = 1f - 0.16f * stage }
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
@@ -238,14 +241,14 @@ fun NowPlayingScreen(
             ) {
                 GlowIcon(
                     icon = Icons.Rounded.ExpandMore,
-                    contentDescription = "Close player",
+                    contentDescription = t("Close player"),
                     onClick = onClose
                 )
                 Column(
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    SectionTitle("Now playing")
+                    SectionTitle(t("Now playing"))
                     Text(
                         text = song?.album ?: "",
                         style = TextStyle(fontSize = 11.sp),
@@ -256,7 +259,7 @@ fun NowPlayingScreen(
                 }
                 GlowIcon(
                     icon = Icons.Rounded.QueueMusic,
-                    contentDescription = "Queue",
+                    contentDescription = t("Queue"),
                     onClick = { sheet = PlayerSheet.QUEUE }
                 )
             }
@@ -346,7 +349,7 @@ fun NowPlayingScreen(
                         }
                         .pointerInput(song?.id) {
                             detectTapGestures(
-                                onTap = { interactionTick++ },
+                                onTap = { onTapArtwork() },
                                 onDoubleTap = {
                                     onToggle()
                                     interactionTick++
@@ -384,7 +387,7 @@ fun NowPlayingScreen(
                         )
                     ) {
                         Text(
-                            text = "Swipe left or right for the next song · Drag up or down for volume · Double-tap to play or pause",
+                            text = t("Swipe left or right for the next song · Drag up or down for volume · Double-tap to play or pause"),
                             style = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp),
                             color = p.text
                         )
@@ -450,7 +453,7 @@ fun NowPlayingScreen(
             ) { s ->
                 Column {
                     MarqueeText(
-                        text = s?.title ?: "Nothing playing",
+                        text = s?.title ?: t("Nothing playing"),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                         color = p.text
                     )
@@ -509,7 +512,7 @@ fun NowPlayingScreen(
             ) {
                 GlowIcon(
                     icon = Icons.Rounded.Shuffle,
-                    contentDescription = "Shuffle",
+                    contentDescription = t("Shuffle"),
                     onClick = onShuffle,
                     tint = if (state.shuffle) p.primary else p.text,
                     background = if (state.shuffle) p.primary.copy(alpha = 0.18f) else p.cardStrong
@@ -517,7 +520,7 @@ fun NowPlayingScreen(
 
                 GlowIcon(
                     icon = Icons.Rounded.SkipPrevious,
-                    contentDescription = "Previous",
+                    contentDescription = t("Previous"),
                     onClick = onPrevious,
                     size = 56.dp,
                     iconSize = 30.dp
@@ -531,7 +534,7 @@ fun NowPlayingScreen(
 
                 GlowIcon(
                     icon = Icons.Rounded.SkipNext,
-                    contentDescription = "Next",
+                    contentDescription = t("Next"),
                     onClick = onNext,
                     size = 56.dp,
                     iconSize = 30.dp
@@ -540,7 +543,7 @@ fun NowPlayingScreen(
                 val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
                 GlowIcon(
                     icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    contentDescription = "Repeat",
+                    contentDescription = t("Repeat"),
                     onClick = onCycleRepeat,
                     tint = if (repeatOn) p.primary else p.text,
                     background = if (repeatOn) p.primary.copy(alpha = 0.18f) else p.cardStrong
@@ -562,31 +565,31 @@ fun NowPlayingScreen(
                     onClick = { sheet = PlayerSheet.SPEED }
                 )
                 KingChip(
-                    text = "Equalizer",
+                    text = t("Equalizer"),
                     selected = false,
                     icon = Icons.Rounded.GraphicEq,
                     onClick = onOpenEqualizer
                 )
                 KingChip(
-                    text = if (mixActive) "Open mix" else "Mix",
+                    text = if (mixActive) t("Open mix") else t("Mix"),
                     selected = mixActive,
                     icon = Icons.Rounded.Layers,
                     onClick = if (mixActive) onOpenMix else onRequestMix
                 )
                 KingChip(
-                    text = visualizerStyle.label,
+                    text = t(visualizerStyle.label),
                     selected = false,
                     icon = Icons.Rounded.BarChart,
                     onClick = onCycleVisualizer
                 )
                 KingChip(
-                    text = "Queue",
+                    text = t("Queue"),
                     selected = false,
                     icon = Icons.Rounded.QueueMusic,
                     onClick = { sheet = PlayerSheet.QUEUE }
                 )
                 KingChip(
-                    text = if (state.sleepEndsAtMs != null) "Sleep timer on" else "Sleep timer",
+                    text = if (state.sleepEndsAtMs != null) t("Sleep timer on") else t("Sleep timer"),
                     selected = state.sleepEndsAtMs != null,
                     icon = Icons.Rounded.Timer,
                     onClick = { sheet = PlayerSheet.TIMER }

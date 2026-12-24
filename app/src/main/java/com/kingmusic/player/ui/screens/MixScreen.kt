@@ -69,6 +69,7 @@ import com.kingmusic.player.ui.components.PlayPauseButton
 import com.kingmusic.player.ui.components.SongArtwork
 import com.kingmusic.player.ui.components.formatDuration
 import com.kingmusic.player.ui.components.rememberPositionClock
+import com.kingmusic.player.ui.i18n.t
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.LocalKingTheme
 import com.kingmusic.player.ui.theme.chipShapeFor
@@ -98,7 +99,7 @@ fun MixPickerSheet(
         }
     }
 
-    KingBottomSheet(title = "Mix with…", onDismiss = onDismiss) {
+    KingBottomSheet(title = t("Mix with…"), onDismiss = onDismiss) {
         val searchShape = RoundedCornerShape(50)
         Row(
             modifier = Modifier
@@ -127,7 +128,7 @@ fun MixPickerSheet(
                     Box {
                         if (query.isEmpty()) {
                             Text(
-                                text = "Search the second song",
+                                text = t("Search the second song"),
                                 style = TextStyle(fontSize = 14.sp),
                                 color = p.muted
                             )
@@ -140,7 +141,7 @@ fun MixPickerSheet(
         Spacer(Modifier.height(10.dp))
         if (visible.isEmpty()) {
             Text(
-                text = "No other track matches.",
+                text = t("No other track matches."),
                 style = TextStyle(fontSize = 13.sp),
                 color = p.muted,
                 modifier = Modifier.padding(vertical = 18.dp)
@@ -251,13 +252,13 @@ fun MixScreen(
             ) {
                 GlowIcon(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Minimize mix",
+                    contentDescription = t("Minimize mix"),
                     onClick = onMinimize
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "MIX STUDIO",
+                        text = t("MIX STUDIO"),
                         style = TextStyle(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -266,13 +267,13 @@ fun MixScreen(
                         color = p.text
                     )
                     Text(
-                        text = "Two songs, one moment",
+                        text = t("Two songs, one moment"),
                         style = TextStyle(fontSize = 12.sp),
                         color = p.muted
                     )
                 }
                 KingChip(
-                    text = "End mix",
+                    text = t("End mix"),
                     selected = true,
                     icon = Icons.Rounded.Close,
                     onClick = onEndMix
@@ -312,7 +313,7 @@ fun MixScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "PLAYING TOGETHER",
+                        text = t("PLAYING TOGETHER"),
                         style = TextStyle(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -351,7 +352,7 @@ fun MixScreen(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "MIX BALANCE",
+                            text = t("MIX BALANCE"),
                             style = TextStyle(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -368,14 +369,17 @@ fun MixScreen(
                     }
                     KingSeekBar(
                         fraction = balanceDrag ?: balance,
-                        onScrubChange = { balanceDrag = it },
+                        onScrubChange = { f ->
+                            balanceDrag = f
+                            if (f != null) onBalanceChange(f)
+                        },
                         onSeek = { f ->
                             onBalanceChange(f)
                             balanceDrag = null
                         }
                     )
                     Text(
-                        text = "Drag toward a song to bring it forward. Centre keeps both at equal power.",
+                        text = t("Drag toward a song to bring it forward. Centre keeps both at equal power."),
                         style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
                         color = p.muted
                     )
@@ -395,7 +399,7 @@ fun MixScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (mainState.isPlaying) "PAUSE BOTH" else "PLAY BOTH",
+                            text = if (mainState.isPlaying) t("PAUSE BOTH") else t("PLAY BOTH"),
                             style = TextStyle(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -459,7 +463,7 @@ private fun MixTrackCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = song?.title ?: "No track",
+                    text = song?.title ?: t("No track"),
                     style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                     color = p.text,
                     maxLines = 1,
@@ -632,7 +636,7 @@ fun MixActiveBar(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = "MIX LIVE",
+                text = t("MIX LIVE"),
                 style = TextStyle(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -650,7 +654,7 @@ fun MixActiveBar(
         }
         GlowIcon(
             icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            contentDescription = if (isPlaying) "Pause mix" else "Play mix",
+            contentDescription = if (isPlaying) t("Pause mix") else t("Play mix"),
             onClick = onToggle,
             size = 36.dp,
             iconSize = 18.dp,
@@ -659,7 +663,7 @@ fun MixActiveBar(
         Spacer(Modifier.width(4.dp))
         GlowIcon(
             icon = Icons.Rounded.Close,
-            contentDescription = "End mix",
+            contentDescription = t("End mix"),
             onClick = onEnd,
             size = 36.dp,
             iconSize = 18.dp

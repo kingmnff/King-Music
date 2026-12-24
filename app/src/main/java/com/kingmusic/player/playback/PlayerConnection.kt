@@ -172,6 +172,37 @@ class PlayerConnection(context: Context) {
         c.play()
     }
 
+    fun playNext(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        val c = controller ?: run {
+            connect()
+            return
+        }
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(items)
+            c.prepare()
+            c.play()
+        } else {
+            val insertAt = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
+            c.addMediaItems(insertAt, items)
+        }
+    }
+
+    fun addToQueue(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        val c = controller ?: run {
+            connect()
+            return
+        }
+        if (c.mediaItemCount == 0) {
+            c.setMediaItems(items)
+            c.prepare()
+            c.play()
+        } else {
+            c.addMediaItems(items)
+        }
+    }
+
     fun pause() {
         controller?.pause()
     }

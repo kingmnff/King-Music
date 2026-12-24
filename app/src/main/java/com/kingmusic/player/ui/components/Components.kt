@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddToQueue
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.kingmusic.player.data.AudioEnvelope
 import com.kingmusic.player.data.Song
+import com.kingmusic.player.ui.i18n.t
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.LocalKingTheme
 import com.kingmusic.player.ui.theme.buttonShapeFor
@@ -242,7 +245,7 @@ fun PlayPauseButton(
         ) {
             Icon(
                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (playing) "Pause" else "Play",
+                contentDescription = if (playing) t("Pause") else t("Play"),
                 tint = p.onAccent,
                 modifier = Modifier.size(size * 0.46f)
             )
@@ -311,6 +314,7 @@ fun SongArtwork(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     song: Song,
@@ -321,25 +325,67 @@ fun SongRow(
     onAddToPlaylist: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onMix: (() -> Unit)? = null,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
     val theme = LocalKingTheme.current
     var menuOpen by remember { mutableStateOf(false) }
     val shape = panelShapeFor(theme, 18.dp)
+    val checkScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.86f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        label = "select-check"
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(
-                if (isCurrent) p.primary.copy(alpha = 0.14f) else Color.Transparent
+                when {
+                    selected || isCurrent -> p.primary.copy(alpha = if (selected) 0.20f else 0.14f)
+                    else -> Color.Transparent
+                }
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SongArtwork(song = song, modifier = Modifier.size(52.dp), corner = 14.dp)
+        Box(modifier = Modifier.size(52.dp)) {
+            SongArtwork(
+                song = song,
+                modifier = Modifier.fillMaxSize(),
+                corner = 14.dp
+            )
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(3.dp)
+                        .size(22.dp)
+                        .graphicsLayer {
+                            scaleX = checkScale
+                            scaleY = checkScale
+                        }
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (selected) p.primary else p.cardStrong.copy(alpha = 0.85f))
+                        .border(1.2.dp, if (selected) p.primary else p.text.copy(alpha = 0.75f), RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = p.onAccent,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             MarqueeText(
@@ -357,7 +403,7 @@ fun SongRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        if (isCurrent) {
+        if (isCurrent && !selectionMode) {
             BeatBars(
                 playing = isPlaying,
                 color = p.primary,
@@ -374,53 +420,55 @@ fun SongRow(
             color = p.muted
         )
 
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = "More",
-                    tint = p.muted
-                )
-            }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false }
-            ) {
-                if (onMix != null) {
-                    DropdownMenuItem(
-                        text = { Text("Mix with this song") },
-                        leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onMix()
-                        }
+        if (!selectionMode) {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = t("More"),
+                        tint = p.muted
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text("Edit song") },
-                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                    onClick = {
-                        menuOpen = false
-                        onEdit()
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false }
+                ) {
+                    if (onMix != null) {
+                        DropdownMenuItem(
+                            text = { Text(t("Mix with this song")) },
+                            leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onMix()
+                            }
+                        )
                     }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to playlist") },
-                    leadingIcon = { Icon(Icons.Rounded.AddToQueue, contentDescription = null) },
-                    onClick = {
-                        menuOpen = false
-                        onAddToPlaylist()
-                    }
-                )
-                if (onRemoveFromPlaylist != null) {
                     DropdownMenuItem(
-                        text = { Text("Remove from playlist") },
-                        leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = null) },
+                        text = { Text(t("Edit song")) },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                         onClick = {
                             menuOpen = false
-                            onRemoveFromPlaylist()
+                            onEdit()
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text(t("Add to playlist")) },
+                        leadingIcon = { Icon(Icons.Rounded.AddToQueue, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onAddToPlaylist()
+                        }
+                    )
+                    if (onRemoveFromPlaylist != null) {
+                        DropdownMenuItem(
+                            text = { Text(t("Remove from playlist")) },
+                            leadingIcon = { Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onRemoveFromPlaylist()
+                            }
+                        )
+                    }
                 }
             }
         }

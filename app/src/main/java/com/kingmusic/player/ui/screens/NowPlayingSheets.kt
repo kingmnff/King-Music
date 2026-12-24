@@ -38,6 +38,8 @@ import com.kingmusic.player.ui.components.BeatBars
 import com.kingmusic.player.ui.components.KingChip
 import com.kingmusic.player.ui.components.SongArtwork
 import com.kingmusic.player.ui.components.formatDuration
+import com.kingmusic.player.ui.i18n.t
+import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import kotlin.math.abs
 
@@ -94,7 +96,7 @@ internal fun SpeedSheet(
     onPick: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
-    KingBottomSheet(title = "Playback speed", onDismiss = onDismiss) {
+    KingBottomSheet(title = t("Playback speed"), onDismiss = onDismiss) {
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -123,10 +125,10 @@ internal fun QueueSheet(
 ) {
     val p = LocalKingPalette.current
 
-    KingBottomSheet(title = "Up next", onDismiss = onDismiss) {
+    KingBottomSheet(title = t("Up next"), onDismiss = onDismiss) {
         if (queue.isEmpty()) {
             Text(
-                text = "The queue is empty.",
+                text = t("The queue is empty."),
                 style = TextStyle(fontSize = 13.sp),
                 color = p.muted
             )
@@ -201,7 +203,7 @@ internal fun SleepTimerSheet(
     onCancelTimer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    KingBottomSheet(title = "Sleep timer", onDismiss = onDismiss) {
+    KingBottomSheet(title = t("Sleep timer"), onDismiss = onDismiss) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,7 +212,7 @@ internal fun SleepTimerSheet(
         ) {
             listOf(10, 20, 30, 45, 60).forEach { minutes ->
                 KingChip(
-                    text = "$minutes min",
+                    text = tf("%d min", minutes),
                     selected = false,
                     onClick = {
                         onStart(minutes)
@@ -222,7 +224,7 @@ internal fun SleepTimerSheet(
         if (active) {
             Spacer(Modifier.height(12.dp))
             KingChip(
-                text = "Turn timer off",
+                text = t("Turn timer off"),
                 selected = true,
                 onClick = {
                     onCancelTimer()
