@@ -40,6 +40,24 @@ jobs:
           echo "=== project files ==="
           find /tmp/uploaded -maxdepth 4 \( -name "settings.gradle*" -o -name "gradlew" -o -name "AndroidManifest.xml" -o -name "*.apk" \) | head -n 60
 
+      - name: Patch compile issue in uploaded source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = list(Path('/tmp/uploaded').rglob('Visualizer.kt'))
+          if not files:
+              print('Visualizer.kt not found')
+          for p in files:
+              text = p.read_text()
+              old = "val y = mid + (sin(t * 11.0 + pos / 700.0) * size.height * (0.035f + energy * 0.09f) + sin(t * 23.0 - pos / 1100.0) * size.height * bass * 0.035f) * amplitude"
+              new = "val y = (mid + (sin(t * 11.0 + pos / 700.0) * size.height * (0.035f + energy * 0.09f) + sin(t * 23.0 - pos / 1100.0) * size.height * bass * 0.035f) * amplitude).toFloat()"
+              if old in text:
+                  p.write_text(text.replace(old, new))
+                  print(f'patched {p}')
+              else:
+                  print(f'pattern not found in {p}')
+          PY
+
       - name: Build APKs
         run: |
           set -o pipefail
