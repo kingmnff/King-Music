@@ -235,12 +235,6 @@ fun KingMusicApp(vm: MusicViewModel) {
         playlistTracks.groupingBy { it.playlistId }.eachCount()
     }
 
-    BackHandler(
-        enabled = nowPlayingOpen && !eqOpen && !(mixState.active && mixOpen)
-    ) {
-        nowPlayingOpen = false
-    }
-
     KingThemeHost(theme = theme, accent = accent) {
         Box(modifier = Modifier.fillMaxSize()) {
             KingBackground(
@@ -421,6 +415,14 @@ fun KingMusicApp(vm: MusicViewModel) {
                     onMinimize = { mixOpen = false }
                 )
             }
+        }
+
+        // Registered after the screens so closing Now Playing wins over an inner
+        // library or playlist back handler while the player overlay is open.
+        BackHandler(
+            enabled = nowPlayingOpen && !eqOpen && !(mixState.active && mixOpen)
+        ) {
+            nowPlayingOpen = false
         }
 
         mixPickerFor?.let { first ->
