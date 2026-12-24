@@ -1,0 +1,94 @@
+name: Build uploaded source zip
+
+on:
+  push:
+    branches: [smooth-equalizer]
+  workflow_dispatch:
+
+concurrency:
+  group: build-uploaded
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Unpack and inspect zip
+        run: |
+          ls -la King-Music-smooth-equalizer.zip
+          unzip -l King-Music-smooth-equalizer.zip | head -n 120
+          rm -rf /tmp/uploaded && mkdir -p /tmp/uploaded
+          unzip -q -o King-Music-smooth-equalizer.zip -d /tmp/uploaded
+          echo "=== project files ==="
+          find /tmp/uploaded -maxdepth 4 \( -name "settings.gradle*" -o -name "gradlew" -o -name "AndroidManifest.xml" -o -name "*.apk" \) | head -n 60
+
+      - name: Build APKs
+        run: |
+          set -o pipefail
+          SETTINGS=$(find /tmp/uploaded -name "settings.gradle.kts" -o -name "settings.gradle" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "No Gradle project found in zip"
+            find /tmp/uploaded -maxdepth 4 -type f | head -n 120
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew || true
+            ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee /tmp/uploaded-build.log
+          else
+            gradle assembleDebug assembleRelease --console=plain 2>&1 | tee /tmp/uploaded-build.log
+          fi
+
+      - name: Collect APKs
+        if: success()
+        run: |
+          mkdir -p out
+          find /tmp/uploaded -path "*/build/outputs/apk/*/*.apk" -exec cp -v {} out/ \;
+          ls -la out
+
+      - name: Publish release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smooth-eq-${{ github.run_number }}
+          name: KING MUSIC smooth equalizer ${{ github.run_number }}
+          body: |
+            Built from the uploaded King-Music-smooth-equalizer zip.
+            Install `app-debug.apk` (debug-signed, installs on any phone).
+            `app-release-unsigned.apk` is the release build without a signature.
+          files: out/*.apk
+          fail_on_unmatched_files: true
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          echo "=== errors ==="
+          if [ -f /tmp/uploaded-build.log ]; then
+            grep -nE "^e: |error:|What went wrong|Execution failed|> Task .* FAILED" /tmp/uploaded-build.log | head -n 100 || true
+            echo "=== context ==="
+            grep -nE "^e: " -A 3 /tmp/uploaded-build.log | head -n 160 || true
+            echo "=== tail ==="
+            tail -n 80 /tmp/uploaded-build.log || true
+          else
+            echo "No build log produced (build did not start)"
+          fi
