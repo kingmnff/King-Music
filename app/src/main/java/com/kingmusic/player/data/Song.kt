@@ -15,8 +15,12 @@ data class Song(
     val durationMs: Long,
     val albumId: Long,
     val edited: Boolean,
-    val customArtwork: String?
+    val customArtwork: String?,
+    val folderPath: String = ""
 ) {
+    val folderName: String
+        get() = folderPath.trimEnd('/').substringAfterLast('/').ifBlank { "Music" }
+
     val uri: Uri
         get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
 

@@ -29,3 +29,15 @@ data class PlaylistTrackEntity(
     val songId: Long,
     val position: Int
 )
+
+/**
+ * Downsampled amplitude curve of a track, used by the waveform seek bar and
+ * the music-reactive visualizers. Stored as little-endian float arrays.
+ */
+@Entity(tableName = "waveforms")
+data class WaveformEntity(
+    @PrimaryKey val songId: Long,
+    val frameMs: Int,
+    val rms: ByteArray,
+    val bass: ByteArray
+)

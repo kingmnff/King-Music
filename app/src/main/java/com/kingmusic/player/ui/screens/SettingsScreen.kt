@@ -1,8 +1,13 @@
 package com.kingmusic.player.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +24,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,27 +41,55 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingmusic.player.data.BackdropStyle
 import com.kingmusic.player.data.KingTheme
+import com.kingmusic.player.data.VisualizerStyle
+import com.kingmusic.player.ui.components.GlassPanel
 import com.kingmusic.player.ui.components.KingChip
+import com.kingmusic.player.ui.components.KingToggle
 import com.kingmusic.player.ui.components.SectionTitle
 import com.kingmusic.player.ui.theme.LocalKingPalette
+import com.kingmusic.player.ui.theme.LocalKingTheme
 import com.kingmusic.player.ui.theme.accentPreviewColors
+import com.kingmusic.player.ui.theme.buttonShapeFor
+import com.kingmusic.player.ui.theme.chipShapeFor
+import com.kingmusic.player.ui.theme.cornerFor
 import com.kingmusic.player.ui.theme.paletteFor
 
 @Composable
 fun SettingsScreen(
     theme: KingTheme,
     accent: Int,
+    backdrop: BackdropStyle,
+    hasCustomBackground: Boolean,
+    visualizer: VisualizerStyle,
+    adaptiveFocus: Boolean,
     songCount: Int,
     scanning: Boolean,
     onSelectTheme: (KingTheme) -> Unit,
     onSelectAccent: (Int) -> Unit,
+    onSelectBackdrop: (BackdropStyle) -> Unit,
+    onPickBackground: (Uri) -> Unit,
+    onClearBackground: () -> Unit,
+    onSelectVisualizer: (VisualizerStyle) -> Unit,
+    onSetAdaptiveFocus: (Boolean) -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
+    val picker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) onPickBackground(uri)
+    }
+    val launchPicker = {
+        picker.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
 
     Column(
         modifier = modifier
@@ -60,42 +99,52 @@ fun SettingsScreen(
     ) {
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "APPEARANCE",
+            text = "SETTINGS",
             style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
             color = p.text
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Pick the mood of your player",
+            text = "Make KING MUSIC feel like yours",
             style = TextStyle(fontSize = 12.sp),
             color = p.muted
         )
 
-        Spacer(Modifier.height(16.dp))
-
+        Spacer(Modifier.height(18.dp))
         SectionTitle("Theme")
         Spacer(Modifier.height(10.dp))
 
-        KingTheme.entries.forEach { entry ->
-            ThemeCard(
-                theme = entry,
-                selected = entry == theme,
-                onClick = { onSelectTheme(entry) }
-            )
+        KingTheme.entries.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                pair.forEach { entry ->
+                    ThemeCard(
+                        theme = entry,
+                        selected = entry == theme,
+                        onClick = { onSelectTheme(entry) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
             Spacer(Modifier.height(10.dp))
         }
 
-        Spacer(Modifier.height(12.dp))
-
+        Spacer(Modifier.height(8.dp))
         SectionTitle("Accent")
         Spacer(Modifier.height(10.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             accentPreviewColors(theme).forEachIndexed { index, color ->
                 val selected = index == accent
                 Box(
                     modifier = Modifier
-                        .size(if (selected) 46.dp else 38.dp)
+                        .size(if (selected) 44.dp else 36.dp)
                         .clip(CircleShape)
                         .background(color)
                         .border(
@@ -108,8 +157,112 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Backdrop")
+        Spacer(Modifier.height(10.dp))
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            BackdropStyle.entries.forEach { style ->
+                KingChip(
+                    text = style.label,
+                    selected = backdrop == style,
+                    onClick = {
+                        if (style == BackdropStyle.PHOTO && !hasCustomBackground) {
+                            launchPicker()
+                        } else {
+                            onSelectBackdrop(style)
+                        }
+                    }
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            KingChip(
+                text = if (hasCustomBackground) "Change photo" else "Choose photo",
+                selected = false,
+                icon = Icons.Rounded.PhotoLibrary,
+                onClick = launchPicker
+            )
+            if (hasCustomBackground) {
+                KingChip(
+                    text = "Remove photo",
+                    selected = false,
+                    icon = Icons.Rounded.Delete,
+                    onClick = onClearBackground
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Visualizer")
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            VisualizerStyle.entries.forEach { style ->
+                KingChip(
+                    text = style.label,
+                    selected = visualizer == style,
+                    icon = when (style) {
+                        VisualizerStyle.BARS -> Icons.Rounded.BarChart
+                        VisualizerStyle.WAVE -> Icons.Rounded.ShowChart
+                        VisualizerStyle.RINGS -> Icons.Rounded.RadioButtonChecked
+                        VisualizerStyle.AURORA -> Icons.Rounded.GraphicEq
+                    },
+                    onClick = { onSelectVisualizer(style) }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "The visualizer is driven by samples decoded from the song itself — no microphone or recording permission is used.",
+            style = TextStyle(fontSize = 11.5.sp, lineHeight = 17.sp),
+            color = p.muted
+        )
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Focus mode")
+        Spacer(Modifier.height(10.dp))
+
+        GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Auto-dim & bass glow",
+                        style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = p.text
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "After five seconds of playback, the screen gently dims while the bass drives brighter colour. Touching the screen or pausing wakes it up.",
+                        style = TextStyle(fontSize = 11.5.sp, lineHeight = 17.sp),
+                        color = p.muted
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                KingToggle(
+                    checked = adaptiveFocus,
+                    onCheckedChange = onSetAdaptiveFocus
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
         SectionTitle("Library")
         Spacer(Modifier.height(10.dp))
 
@@ -121,32 +274,40 @@ fun SettingsScreen(
                 modifier = Modifier.weight(1f)
             )
             KingChip(
-                text = if (scanning) "Scanning..." else "Rescan",
+                text = if (scanning) "Scanning…" else "Rescan",
                 selected = false,
                 icon = Icons.Rounded.Refresh,
                 onClick = onRescan
             )
         }
 
-        Spacer(Modifier.height(26.dp))
-
-        SectionTitle("About")
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Privacy & security")
         Spacer(Modifier.height(10.dp))
 
-        Column {
+        GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
             Text(
-                text = "KING MUSIC 1.0",
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = p.text
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "A local-first music player. Your songs never leave the device — the app has no internet permission and asks only for audio access and the playback notification.",
-                style = TextStyle(fontSize = 12.5.sp, lineHeight = 19.sp),
+                text = "KING MUSIC is local-first: no account, no ads, no internet permission and no microphone. Only your audio library and the playback notification are requested. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled.",
+                style = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
                 color = p.muted
             )
         }
 
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("About")
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            text = "KING MUSIC 1.2",
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = p.text
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "A local-first music player built for long evenings and loud bass.",
+            style = TextStyle(fontSize = 12.sp),
+            color = p.muted
+        )
         Spacer(Modifier.height(30.dp))
     }
 }
@@ -155,52 +316,88 @@ fun SettingsScreen(
 private fun ThemeCard(
     theme: KingTheme,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
     val preview = paletteFor(theme, 0)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(cornerFor(theme, 18.dp))
+    val buttonShape = buttonShapeFor(theme)
+    val chipShape = chipShapeFor(theme)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = modifier
             .clip(shape)
             .background(if (selected) p.primary.copy(alpha = 0.12f) else p.card)
             .border(1.dp, if (selected) p.primary else p.border, shape)
             .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .fillMaxWidth()
+                .height(62.dp)
+                .clip(RoundedCornerShape(cornerFor(theme, 12.dp)))
                 .background(
                     Brush.linearGradient(
-                        listOf(preview.primary, preview.secondary, preview.bgMid)
+                        listOf(preview.primary.copy(alpha = 0.75f), preview.secondary.copy(alpha = 0.55f), preview.bgMid)
                     )
                 )
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        ) {
+            // A tiny sample of the theme's control shapes.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .size(width = 34.dp, height = 18.dp)
+                    .clip(chipShape)
+                    .background(preview.cardStrong)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+                    .size(26.dp)
+                    .clip(buttonShape)
+                    .background(preview.primary)
+            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Selected",
+                    tint = preview.onAccent,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(16.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = theme.label,
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                color = p.text
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = theme.blurb,
-                style = TextStyle(fontSize = 12.sp),
-                color = p.muted
-            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = p.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
-        if (selected) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = "Selected",
-                tint = p.primary
-            )
-        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = theme.blurb,
+            style = TextStyle(fontSize = 10.5.sp, lineHeight = 14.sp),
+            color = p.muted,
+            maxLines = 2
+        )
     }
 }

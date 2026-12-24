@@ -4,14 +4,17 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         SongOverride::class,
         PlaylistEntity::class,
-        PlaylistTrackEntity::class
+        PlaylistTrackEntity::class,
+        WaveformEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
@@ -20,6 +23,16 @@ abstract class MusicDatabase : RoomDatabase() {
 
     companion object {
         private const val NAME = "king_music.db"
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `waveforms` (" +
+                        "`songId` INTEGER NOT NULL, `frameMs` INTEGER NOT NULL, " +
+                        "`rms` BLOB NOT NULL, `bass` BLOB NOT NULL, PRIMARY KEY(`songId`))"
+                )
+            }
+        }
 
         @Volatile
         private var instance: MusicDatabase? = null
@@ -30,7 +43,7 @@ abstract class MusicDatabase : RoomDatabase() {
                     context.applicationContext,
                     MusicDatabase::class.java,
                     NAME
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }

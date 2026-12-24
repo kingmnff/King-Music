@@ -7,15 +7,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.kingmusic.player.data.BackdropStyle
 import com.kingmusic.player.data.KingTheme
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -24,21 +32,57 @@ import kotlin.math.sin
 fun KingBackground(
     theme: KingTheme,
     accent: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: BackdropStyle = BackdropStyle.AUTO,
+    customImagePath: String? = null
 ) {
     val p = paletteFor(theme, accent)
+    val photoPath = customImagePath?.takeIf {
+        backdrop == BackdropStyle.PHOTO && File(it).exists()
+    }
+
+    if (photoPath != null) {
+        Box(modifier = modifier) {
+            AsyncImage(
+                model = File(photoPath),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to p.bgTop.copy(alpha = 0.72f),
+                        0.55f to p.bgMid.copy(alpha = 0.55f),
+                        1f to p.bgBottom.copy(alpha = 0.86f)
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)),
+                        center = Offset(w / 2f, h * 0.42f),
+                        radius = h * 0.95f
+                    )
+                )
+            }
+        }
+        return
+    }
+
     val transition = rememberInfiniteTransition(label = "king-bg")
     val t by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            animation = tween(durationMillis = 26000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "t"
     )
 
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         val angle = t * 2.0 * PI
@@ -51,118 +95,279 @@ fun KingBackground(
             )
         )
 
-        softBlob(
-            center = Offset(
-                w * (0.24f + 0.12f * sin(angle).toFloat()),
-                h * (0.20f + 0.07f * cos(angle * 0.8).toFloat())
-            ),
-            radius = w * 0.66f,
-            color = p.primary.copy(alpha = 0.26f)
-        )
-        softBlob(
-            center = Offset(
-                w * (0.80f + 0.09f * cos(angle * 0.7).toFloat()),
-                h * (0.32f + 0.09f * sin(angle * 1.1).toFloat())
-            ),
-            radius = w * 0.58f,
-            color = p.secondary.copy(alpha = 0.22f)
-        )
-        softBlob(
-            center = Offset(
-                w * (0.52f + 0.18f * sin(angle * 0.5).toFloat()),
-                h * (0.88f + 0.05f * cos(angle).toFloat())
-            ),
-            radius = w * 0.74f,
-            color = p.tertiary.copy(alpha = 0.14f)
-        )
-
-        when (theme) {
-            KingTheme.GLASS -> {
-                // Slow diagonal sheen so the glass has something to sit on.
-                val sweep = (sin(angle * 0.5) + 1.0).toFloat() / 2f
-                drawLine(
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.07f),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(w * (sweep - 0.4f), 0f),
-                    end = Offset(w * (sweep + 0.4f), h * 0.55f),
-                    strokeWidth = w * 0.35f
-                )
-            }
-
-            KingTheme.NEON -> {
-                // Pulsing horizontal light bars.
-                val bars = 7
-                for (i in 0 until bars) {
-                    val y = h * (0.12f + i * 0.13f)
-                    val pulse = (sin(angle + i * 0.9) + 1.0).toFloat() / 2f
+        val explicit = if (backdrop == BackdropStyle.AUTO) null else backdrop
+        when (explicit) {
+            BackdropStyle.AURORA -> drawBlobs(p, w, h, angle)
+            BackdropStyle.INK -> drawInk(p, w, h, angle)
+            BackdropStyle.GRID -> drawGrid(p, w, h, angle)
+            null -> when (theme) {
+                KingTheme.GLASS -> {
+                    drawBlobs(p, w, h, angle)
+                    val sweep = (sin(angle * 0.5) + 1.0).toFloat() / 2f
                     drawLine(
-                        brush = Brush.horizontalGradient(
+                        brush = Brush.linearGradient(
                             listOf(
                                 Color.Transparent,
-                                p.secondary.copy(alpha = 0.05f + 0.14f * pulse),
-                                p.primary.copy(alpha = 0.05f + 0.16f * pulse),
+                                Color.White.copy(alpha = 0.07f),
                                 Color.Transparent
                             )
                         ),
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 2.dp.toPx()
+                        start = Offset(w * (sweep - 0.4f), 0f),
+                        end = Offset(w * (sweep + 0.4f), h * 0.55f),
+                        strokeWidth = w * 0.35f
                     )
                 }
-            }
 
-            KingTheme.CYBER -> {
-                val horizon = h * 0.58f
-                val lines = 16
-                for (i in 1..lines) {
-                    val f = i / lines.toFloat()
-                    val y = horizon + (h - horizon) * (f * f)
-                    drawLine(
-                        color = p.secondary.copy(alpha = 0.05f + 0.18f * f),
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                val vanishing = Offset(w / 2f, horizon)
-                for (k in -9..9) {
-                    drawLine(
-                        color = p.secondary.copy(alpha = 0.14f),
-                        start = vanishing,
-                        end = Offset(w / 2f + k * w / 7f, h),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            p.primary.copy(alpha = 0.55f),
-                            p.secondary.copy(alpha = 0.55f),
-                            Color.Transparent
+                KingTheme.NEON -> {
+                    drawBlobs(p, w, h, angle, strength = 0.8f)
+                    val bars = 7
+                    for (i in 0 until bars) {
+                        val y = h * (0.12f + i * 0.13f)
+                        val pulse = (sin(angle + i * 0.9) + 1.0).toFloat() / 2f
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    p.secondary.copy(alpha = 0.05f + 0.14f * pulse),
+                                    p.primary.copy(alpha = 0.05f + 0.16f * pulse),
+                                    Color.Transparent
+                                )
+                            ),
+                            start = Offset(0f, y),
+                            end = Offset(w, y),
+                            strokeWidth = 2.dp.toPx()
                         )
-                    ),
-                    start = Offset(0f, horizon),
-                    end = Offset(w, horizon),
-                    strokeWidth = 2.dp.toPx()
-                )
+                    }
+                }
+
+                KingTheme.CYBER -> drawGrid(p, w, h, angle)
+
+                KingTheme.OBSIDIAN -> {
+                    drawBlobs(p, w, h, angle, strength = 0.55f)
+                    // Silk sheen drifting diagonally across the black.
+                    val sweep = (sin(angle * 0.5) + 1.0).toFloat() / 2f
+                    val cx = -w * 0.35f + sweep * w * 1.7f
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.042f),
+                                p.glow.copy(alpha = 0.05f),
+                                Color.Transparent
+                            )
+                        ),
+                        start = Offset(cx, -h * 0.1f),
+                        end = Offset(cx + w * 0.55f, h * 1.1f),
+                        strokeWidth = w * 0.22f
+                    )
+                    // Fine dust of stars.
+                    for (i in 0 until 46) {
+                        val x = (sin(i * 12.9898) * 43758.5453).let { it - kotlin.math.floor(it) }.toFloat() * w
+                        val y = (sin(i * 78.233) * 12543.1337).let { it - kotlin.math.floor(it) }.toFloat() * h * 0.82f
+                        val twinkle = 0.04f + 0.10f * ((sin(angle * 2 + i) + 1.0) / 2.0).toFloat()
+                        drawCircle(
+                            color = Color.White.copy(alpha = twinkle),
+                            radius = (0.6f + (i % 3) * 0.4f).dp.toPx(),
+                            center = Offset(x, y)
+                        )
+                    }
+                }
+
+                KingTheme.IVORY -> {
+                    drawBlobs(p, w, h, angle, strength = 0.9f, lightPaper = true)
+                    // Very quiet ruled paper lines.
+                    for (i in 0..14) {
+                        val y = h * (i / 14f)
+                        drawLine(
+                            color = p.primary.copy(alpha = 0.035f),
+                            start = Offset(0f, y),
+                            end = Offset(w, y),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                }
+
+                KingTheme.WOOD -> {
+                    drawWood(p, w, h, angle)
+                }
             }
+            BackdropStyle.PHOTO -> Unit
+            BackdropStyle.AUTO -> Unit
         }
 
-        // Vignette keeps text readable over the brightest parts.
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-                center = Offset(w / 2f, h * 0.42f),
-                radius = h * 0.95f
+        if (!theme.isLight) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)),
+                    center = Offset(w / 2f, h * 0.42f),
+                    radius = h * 0.95f
+                )
             )
+        } else {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.Transparent, p.bgBottom.copy(alpha = 0.35f))
+                )
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawBlobs(
+    p: KingPalette,
+    w: Float,
+    h: Float,
+    angle: Double,
+    strength: Float = 1f,
+    lightPaper: Boolean = false
+) {
+    val scale = if (lightPaper) 0.55f else 1f
+    softBlob(
+        center = Offset(
+            w * (0.24f + 0.12f * sin(angle).toFloat()),
+            h * (0.20f + 0.07f * cos(angle * 0.8).toFloat())
+        ),
+        radius = w * 0.66f,
+        color = p.primary.copy(alpha = 0.24f * strength * scale)
+    )
+    softBlob(
+        center = Offset(
+            w * (0.80f + 0.09f * cos(angle * 0.7).toFloat()),
+            h * (0.32f + 0.09f * sin(angle * 1.1).toFloat())
+        ),
+        radius = w * 0.58f,
+        color = p.secondary.copy(alpha = 0.20f * strength * scale)
+    )
+    softBlob(
+        center = Offset(
+            w * (0.52f + 0.18f * sin(angle * 0.5).toFloat()),
+            h * (0.88f + 0.05f * cos(angle).toFloat())
+        ),
+        radius = w * 0.74f,
+        color = p.tertiary.copy(alpha = 0.13f * strength * scale)
+    )
+}
+
+private fun DrawScope.drawInk(p: KingPalette, w: Float, h: Float, angle: Double) {
+    drawLine(
+        brush = Brush.horizontalGradient(
+            listOf(Color.Transparent, p.text.copy(alpha = 0.08f), Color.Transparent)
+        ),
+        start = Offset(0f, h * 0.06f),
+        end = Offset(w, h * 0.06f),
+        strokeWidth = 1.dp.toPx()
+    )
+    val pulse = (sin(angle) + 1.0).toFloat() / 2f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(p.glow.copy(alpha = 0.06f * pulse), Color.Transparent),
+            center = Offset(w * 0.5f, h * 0.18f),
+            radius = w * 0.7f
+        ),
+        radius = w * 0.7f,
+        center = Offset(w * 0.5f, h * 0.18f)
+    )
+}
+
+private fun DrawScope.drawGrid(p: KingPalette, w: Float, h: Float, angle: Double) {
+    val horizon = h * 0.58f
+    val lines = 16
+    for (i in 1..lines) {
+        val f = i / lines.toFloat()
+        val y = horizon + (h - horizon) * (f * f)
+        drawLine(
+            color = p.secondary.copy(alpha = 0.05f + 0.18f * f),
+            start = Offset(0f, y),
+            end = Offset(w, y),
+            strokeWidth = 1.dp.toPx()
         )
     }
+    val vanishing = Offset(w / 2f, horizon)
+    for (k in -9..9) {
+        drawLine(
+            color = p.secondary.copy(alpha = 0.14f),
+            start = vanishing,
+            end = Offset(w / 2f + k * w / 7f, h),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+    val pulse = (sin(angle) + 1.0).toFloat() / 2f
+    drawLine(
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color.Transparent,
+                p.primary.copy(alpha = 0.35f + 0.25f * pulse),
+                p.secondary.copy(alpha = 0.35f + 0.25f * pulse),
+                Color.Transparent
+            )
+        ),
+        start = Offset(0f, horizon),
+        end = Offset(w, horizon),
+        strokeWidth = 2.dp.toPx()
+    )
+    // A faint magenta/cyan sun behind the horizon.
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(p.primary.copy(alpha = 0.10f), Color.Transparent),
+            center = Offset(w / 2f, horizon * 0.72f),
+            radius = w * 0.45f
+        ),
+        radius = w * 0.45f,
+        center = Offset(w / 2f, horizon * 0.72f)
+    )
+}
+
+private fun DrawScope.drawWood(p: KingPalette, w: Float, h: Float, angle: Double) {
+    // Warm lamp light from the top-left.
+    softBlob(
+        center = Offset(w * 0.18f, h * 0.10f),
+        radius = w * 0.9f,
+        color = p.primary.copy(alpha = 0.12f)
+    )
+    // Planks.
+    val planks = 6
+    for (i in 0..planks) {
+        val x = w * i / planks
+        drawLine(
+            color = Color.Black.copy(alpha = 0.22f),
+            start = Offset(x, 0f),
+            end = Offset(x, h),
+            strokeWidth = 1.4.dp.toPx()
+        )
+        drawLine(
+            color = p.primary.copy(alpha = 0.06f),
+            start = Offset(x + 1.5.dp.toPx(), 0f),
+            end = Offset(x + 1.5.dp.toPx(), h),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+    // Slow wavy grain.
+    val lines = 28
+    for (k in 0 until lines) {
+        val baseY = h * (k + 0.5f) / lines
+        val path = Path()
+        val steps = 32
+        for (s in 0..steps) {
+            val x = w * s / steps
+            val y = baseY +
+                sin((s.toDouble() / steps) * 6.3 + k * 0.7 + angle * 0.12).toFloat() * h * 0.012f +
+                sin((s.toDouble() / steps) * 2.1 + k * 0.3).toFloat() * h * 0.006f
+            if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(
+            path = path,
+            color = p.primary.copy(alpha = 0.045f + (k % 3) * 0.012f),
+            style = Stroke(width = 1.dp.toPx())
+        )
+    }
+    // Darken the edges like old varnish.
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)),
+            center = Offset(w / 2f, h * 0.45f),
+            radius = h * 0.85f
+        )
+    )
 }
 
 private fun DrawScope.softBlob(center: Offset, radius: Float, color: Color) {

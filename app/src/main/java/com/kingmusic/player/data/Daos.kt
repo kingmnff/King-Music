@@ -59,4 +59,12 @@ interface MusicDao {
 
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun maxPosition(playlistId: Long): Int
+
+    // ---- cached waveforms ----
+
+    @Query("SELECT * FROM waveforms WHERE songId = :songId LIMIT 1")
+    suspend fun getWaveform(songId: Long): WaveformEntity?
+
+    @Upsert
+    suspend fun upsertWaveform(waveform: WaveformEntity)
 }

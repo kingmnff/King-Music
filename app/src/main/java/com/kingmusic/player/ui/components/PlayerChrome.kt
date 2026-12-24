@@ -43,6 +43,9 @@ import androidx.compose.ui.unit.sp
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.playback.PlayerUiState
 import com.kingmusic.player.ui.theme.LocalKingPalette
+import com.kingmusic.player.ui.theme.LocalKingTheme
+import com.kingmusic.player.ui.theme.chipShapeFor
+import com.kingmusic.player.ui.theme.panelShapeFor
 
 enum class KingTab(val label: String, val icon: ImageVector) {
     LIBRARY("Library", Icons.Rounded.LibraryMusic),
@@ -60,9 +63,10 @@ fun MiniPlayer(
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
     if (song == null) return
 
-    val shape = RoundedCornerShape(24.dp)
+    val shape = panelShapeFor(theme, 24.dp)
     val fraction = if (state.durationMs > 0L) {
         (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -157,7 +161,9 @@ fun KingBottomBar(
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
-    val shape = RoundedCornerShape(26.dp)
+    val theme = LocalKingTheme.current
+    val shape = panelShapeFor(theme, 26.dp)
+    val tabShape = chipShapeFor(theme)
 
     Row(
         modifier = modifier
@@ -178,7 +184,7 @@ fun KingBottomBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(tabShape)
                     .background(background)
                     .clickable { onSelect(tab) }
                     .padding(vertical = 8.dp),

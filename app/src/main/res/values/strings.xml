@@ -3,4 +3,5 @@
     <string name="app_name">KING MUSIC</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="widget_description">KING MUSIC playback controls</string>
 </resources>

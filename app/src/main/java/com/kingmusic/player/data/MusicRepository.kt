@@ -58,7 +58,8 @@ class MusicRepository(
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.ALBUM_ID
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DATA
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
@@ -77,17 +78,21 @@ class MusicRepository(
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
 
             while (cursor.moveToNext()) {
                 val duration = cursor.getLong(durationCol)
                 if (duration <= 0L) continue
+                val filePath = if (dataCol >= 0 && !cursor.isNull(dataCol)) cursor.getString(dataCol) else null
+                val folder = filePath?.let { File(it).parent }.orEmpty()
                 result += RawSong(
                     id = cursor.getLong(idCol),
                     title = cursor.getString(titleCol).orEmpty().ifBlank { "Untitled" },
                     artist = cursor.getString(artistCol).orEmpty().cleanArtist(),
                     album = cursor.getString(albumCol).orEmpty().ifBlank { "Unknown Album" },
                     durationMs = duration,
-                    albumId = cursor.getLong(albumIdCol)
+                    albumId = cursor.getLong(albumIdCol),
+                    folderPath = folder
                 )
             }
         }
@@ -168,7 +173,8 @@ class MusicRepository(
         durationMs = durationMs,
         albumId = albumId,
         edited = override != null,
-        customArtwork = override?.artworkPath
+        customArtwork = override?.artworkPath,
+        folderPath = folderPath
     )
 
     private fun String.cleanArtist(): String {
@@ -182,7 +188,8 @@ class MusicRepository(
         val artist: String,
         val album: String,
         val durationMs: Long,
-        val albumId: Long
+        val albumId: Long,
+        val folderPath: String = ""
     )
 
     companion object {

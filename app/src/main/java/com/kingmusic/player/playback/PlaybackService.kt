@@ -6,6 +6,8 @@ import android.media.audiofx.Virtualizer
 import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -13,16 +15,32 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.kingmusic.player.widget.KingWidgetPrefs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
 object PlaybackKeys {
     const val COMMAND_EQUALIZER = "com.kingmusic.player.EQUALIZER"
+    const val COMMAND_TRANSPORT = "com.kingmusic.player.TRANSPORT"
     const val KEY_ENABLED = "enabled"
     const val KEY_BANDS = "bands"
+    const val KEY_PREAMP = "preamp"
     const val KEY_BASS = "bass"
-    const val KEY_VIRTUAL = "virtual"
+    const val KEY_TREBLE = "treble"
+    const val KEY_SPACE = "space"
+    const val KEY_ACTION = "action"
+    const val KEY_INDEX = "index"
+    const val ACTION_NEXT = "next"
+    const val ACTION_PREVIOUS = "previous"
+    const val ACTION_QUEUE = "queue"
 }
 
 class PlaybackService : MediaSessionService() {
@@ -32,6 +50,49 @@ class PlaybackService : MediaSessionService() {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var effectsSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var fadeJob: Job? = null
+    private var suppressTransitionFade = false
+
+    private var hasEqState = false
+    private var eqEnabled = true
+    private var eqBands = FloatArray(10)
+    private var eqPreamp = 0f
+    private var eqBass = 0f
+    private var eqTreble = 0f
+    private var eqSpace = 0
+
+    private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (!suppressTransitionFade &&
+                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAY)
+            ) {
+                beginFadeIn(300)
+            }
+            publishWidgetSnapshot()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            publishWidgetSnapshot()
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+            publishWidgetSnapshot()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            publishWidgetSnapshot()
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            if (hasEqState) {
+                releaseEffects()
+                applyEffects(eqEnabled, eqBands, eqPreamp, eqBass, eqTreble, eqSpace)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -47,17 +108,21 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        player.addListener(playerListener)
 
         session = MediaSession.Builder(this, player)
             .setCallback(SessionCallback())
             .build()
+        publishWidgetSnapshot()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        fadeJob?.cancel()
         releaseEffects()
         session?.run {
+            removeListener(playerListener)
             player.release()
             release()
         }
@@ -74,6 +139,7 @@ class PlaybackService : MediaSessionService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
                 .buildUpon()
                 .add(SessionCommand(PlaybackKeys.COMMAND_EQUALIZER, Bundle.EMPTY))
+                .add(SessionCommand(PlaybackKeys.COMMAND_TRANSPORT, Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -89,18 +155,122 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<SessionResult> {
             if (customCommand.customAction == PlaybackKeys.COMMAND_EQUALIZER) {
                 applyEffects(
-                    enabled = args.getBoolean(PlaybackKeys.KEY_ENABLED, false),
-                    bands = args.getFloatArray(PlaybackKeys.KEY_BANDS) ?: FloatArray(0),
-                    bass = args.getInt(PlaybackKeys.KEY_BASS, 0),
-                    virtual = args.getInt(PlaybackKeys.KEY_VIRTUAL, 0)
+                    enabled = args.getBoolean(PlaybackKeys.KEY_ENABLED, true),
+                    bands = args.getFloatArray(PlaybackKeys.KEY_BANDS) ?: FloatArray(10),
+                    preamp = args.getFloat(PlaybackKeys.KEY_PREAMP, 0f),
+                    bass = args.getFloat(PlaybackKeys.KEY_BASS, 0f),
+                    treble = args.getFloat(PlaybackKeys.KEY_TREBLE, 0f),
+                    space = args.getInt(PlaybackKeys.KEY_SPACE, 0)
                 )
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            if (customCommand.customAction == PlaybackKeys.COMMAND_TRANSPORT) {
+                val action = args.getString(PlaybackKeys.KEY_ACTION)
+                val index = args.getInt(PlaybackKeys.KEY_INDEX, 0)
+                val player = session.player
+                when (action) {
+                    PlaybackKeys.ACTION_NEXT -> fadeAndThen { player.seekToNext(); }
+                    PlaybackKeys.ACTION_PREVIOUS -> fadeAndThen { player.seekToPrevious(); }
+                    PlaybackKeys.ACTION_QUEUE -> fadeAndThen {
+                        player.seekTo(index.coerceAtLeast(0), 0L)
+                    }
+                    else -> return Futures.immediateFuture(
+                        SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED)
+                    )
+                }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
         }
     }
 
-    private fun applyEffects(enabled: Boolean, bands: FloatArray, bass: Int, virtual: Int) {
+    private fun beginFadeIn(durationMs: Long) {
+        val player = session?.player ?: return
+        fadeJob?.cancel()
+        val myJob = scope.launch {
+            try {
+                player.volume = 0f
+                val steps = 16
+                val stepMs = (durationMs / steps).coerceAtLeast(8L)
+                for (i in 1..steps) {
+                    if (!isActive) break
+                    delay(stepMs)
+                    player.volume = i.toFloat() / steps
+                }
+                if (isActive) player.volume = 1f
+            } finally {
+                if (fadeJob === myJob) fadeJob = null
+            }
+        }
+        fadeJob = myJob
+    }
+
+    private fun fadeAndThen(action: () -> Unit) {
+        val player = session?.player ?: return
+        fadeJob?.cancel()
+        val startVolume = player.volume.coerceIn(0f, 1f)
+        suppressTransitionFade = true
+        val myJob = scope.launch {
+            try {
+                val outSteps = 8
+                for (i in 1..outSteps) {
+                    if (!isActive) break
+                    delay(14)
+                    player.volume = startVolume * (1f - i.toFloat() / outSteps)
+                }
+                if (isActive) {
+                    player.volume = 0f
+                    action()
+                }
+                delay(45)
+                val inSteps = 16
+                for (i in 1..inSteps) {
+                    if (!isActive) break
+                    delay(18)
+                    player.volume = i.toFloat() / inSteps
+                }
+                if (isActive) player.volume = 1f
+            } finally {
+                if (fadeJob === myJob) {
+                    suppressTransitionFade = false
+                    fadeJob = null
+                }
+            }
+        }
+        fadeJob = myJob
+    }
+
+    private fun publishWidgetSnapshot() {
+        val player = session?.player ?: return
+        val metadata = player.mediaMetadata
+        val hasTrack = player.currentMediaItem != null
+        val artwork = metadata.artworkUri?.toString()
+        KingWidgetPrefs.savePlayback(
+            context = this,
+            hasTrack = hasTrack,
+            title = metadata.title?.toString() ?: "KING MUSIC",
+            artist = metadata.artist?.toString() ?: "Nothing playing",
+            artwork = artwork,
+            isPlaying = player.isPlaying
+        )
+    }
+
+    private fun applyEffects(
+        enabled: Boolean,
+        bands: FloatArray,
+        preamp: Float,
+        bass: Float,
+        treble: Float,
+        space: Int
+    ) {
+        hasEqState = true
+        eqEnabled = enabled
+        eqBands = FloatArray(10) { i -> bands.getOrElse(i) { 0f } }
+        eqPreamp = preamp
+        eqBass = bass
+        eqTreble = treble
+        eqSpace = space
+
         val player = session?.player as? ExoPlayer ?: return
         val sessionId = player.audioSessionId
         if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
@@ -117,38 +287,45 @@ class PlaybackService : MediaSessionService() {
 
         runCatching {
             equalizer?.enabled = enabled
-            bassBoost?.enabled = enabled
-            virtualizer?.enabled = enabled
             if (enabled) {
                 equalizer?.let { eq ->
-                    // The UI always sends five values (60 Hz ... 14 kHz). Map them onto
-                    // whatever band layout this device's Equalizer actually has.
-                    val levels = if (bands.size == 5) bands else FloatArray(5)
+                    val levels = FloatArray(10) { i ->
+                        var gain = eqBands[i] + eqPreamp
+                        if (i <= 2) gain += bass * (1f - i / 3f)
+                        if (i >= 7) gain += treble * ((i - 6) / 3f)
+                        gain.coerceIn(-15f, 15f)
+                    }
                     val range = eq.bandLevelRange
                     val count = eq.numberOfBands.toInt()
-                    val minLog = ln(ANCHOR_LOW_HZ)
-                    val maxLog = ln(ANCHOR_HIGH_HZ)
+                    val minLog = ln(MIN_HZ)
+                    val maxLog = ln(MAX_HZ)
                     for (band in 0 until count) {
                         val freqHz = eq.getCenterFreq(band.toShort()) / 1000.0
-                        val position = ((ln(freqHz.coerceAtLeast(1.0)) - minLog) / (maxLog - minLog))
-                            .coerceIn(0.0, 1.0) * 4.0
-                        val low = floor(position).toInt().coerceIn(0, 4)
-                        val high = (low + 1).coerceIn(0, 4)
-                        val mix = (position - low).toFloat()
+                        if (freqHz <= 0.0) continue
+                        val pos = ((ln(freqHz.coerceAtLeast(MIN_HZ)) - minLog) / (maxLog - minLog))
+                            .coerceIn(0.0, 1.0) * 9.0
+                        val low = floor(pos).toInt().coerceIn(0, 9)
+                        val high = (low + 1).coerceIn(0, 9)
+                        val mix = (pos - low).toFloat()
                         val gainDb = levels[low] * (1f - mix) + levels[high] * mix
                         val milliBels = (gainDb * 100f).roundToInt().toShort()
                         eq.setBandLevel(band.toShort(), milliBels.coerceIn(range[0], range[1]))
                     }
                 }
-                bassBoost?.setStrength(bass.coerceIn(0, 1000).toShort())
-                virtualizer?.setStrength(virtual.coerceIn(0, 1000).toShort())
+                val boost = ((eqBass.coerceAtLeast(0f) / 12f) * 900f).roundToInt().coerceIn(0, 1000)
+                bassBoost?.let {
+                    it.enabled = boost > 0
+                    if (boost > 0) it.setStrength(boost.toShort())
+                }
+                virtualizer?.let {
+                    it.enabled = eqSpace > 0
+                    if (eqSpace > 0) it.setStrength(eqSpace.coerceIn(0, 1000).toShort())
+                }
+            } else {
+                bassBoost?.enabled = false
+                virtualizer?.enabled = false
             }
         }
-    }
-
-    private companion object {
-        const val ANCHOR_LOW_HZ = 60.0
-        const val ANCHOR_HIGH_HZ = 14000.0
     }
 
     private fun releaseEffects() {
@@ -159,5 +336,10 @@ class PlaybackService : MediaSessionService() {
         bassBoost = null
         virtualizer = null
         effectsSessionId = C.AUDIO_SESSION_ID_UNSET
+    }
+
+    private companion object {
+        const val MIN_HZ = 31.0
+        const val MAX_HZ = 14000.0
     }
 }

@@ -31,10 +31,12 @@ data class PlayerUiState(
     val currentIndex: Int = 0,
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
+    val positionUpdatedAtMs: Long = 0L,
     val bufferedFraction: Float = 0f,
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val speed: Float = 1f,
+    val volume: Float = 1f,
     val sleepEndsAtMs: Long? = null
 ) {
     val hasTrack: Boolean get() = mediaId != null
@@ -48,6 +50,7 @@ class PlayerConnection(context: Context) {
     private var controller: MediaController? = null
     private var connecting = false
     private var sleepJob: Job? = null
+    private var preMixRepeatMode: Int? = null
 
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -65,13 +68,16 @@ class PlayerConnection(context: Context) {
     init {
         scope.launch {
             while (isActive) {
-                delay(350)
+                delay(250)
                 val c = controller ?: continue
                 val duration = if (c.duration == C.TIME_UNSET) 0L else c.duration
+                val now = SystemClock.elapsedRealtime()
                 _state.update {
                     it.copy(
                         positionMs = c.currentPosition.coerceAtLeast(0L),
-                        durationMs = duration
+                        positionUpdatedAtMs = now,
+                        durationMs = duration,
+                        volume = c.volume.coerceIn(0f, 1f)
                     )
                 }
             }
@@ -106,6 +112,7 @@ class PlayerConnection(context: Context) {
         } else {
             0f
         }
+        val now = SystemClock.elapsedRealtime()
         _state.update {
             it.copy(
                 connected = true,
@@ -115,10 +122,12 @@ class PlayerConnection(context: Context) {
                 currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
                 durationMs = duration,
                 positionMs = player.currentPosition.coerceAtLeast(0L),
+                positionUpdatedAtMs = now,
                 bufferedFraction = buffered.coerceIn(0f, 1f),
                 shuffle = player.shuffleModeEnabled,
                 repeatMode = player.repeatMode,
-                speed = player.playbackParameters.speed
+                speed = player.playbackParameters.speed,
+                volume = player.volume.coerceIn(0f, 1f)
             )
         }
     }
@@ -137,7 +146,13 @@ class PlayerConnection(context: Context) {
         c.play()
         // Give the UI the queue right away instead of waiting for the binder round trip.
         _state.update {
-            it.copy(queueIds = expectedMediaIds, currentIndex = index, mediaId = expectedMediaIds.getOrNull(index))
+            it.copy(
+                queueIds = expectedMediaIds,
+                currentIndex = index,
+                mediaId = expectedMediaIds.getOrNull(index),
+                positionMs = 0L,
+                positionUpdatedAtMs = SystemClock.elapsedRealtime()
+            )
         }
     }
 
@@ -151,12 +166,22 @@ class PlayerConnection(context: Context) {
         }
     }
 
+    fun play() {
+        val c = controller ?: return
+        if (c.playbackState == Player.STATE_IDLE || c.mediaItemCount == 0) c.prepare()
+        c.play()
+    }
+
+    fun pause() {
+        controller?.pause()
+    }
+
     fun next() {
-        controller?.seekToNext()
+        sendTransport(PlaybackKeys.ACTION_NEXT)
     }
 
     fun previous() {
-        controller?.seekToPrevious()
+        sendTransport(PlaybackKeys.ACTION_PREVIOUS)
     }
 
     fun seekTo(positionMs: Long) {
@@ -164,7 +189,7 @@ class PlayerConnection(context: Context) {
     }
 
     fun seekToQueueIndex(index: Int) {
-        controller?.seekTo(index.coerceAtLeast(0), 0L)
+        sendTransport(PlaybackKeys.ACTION_QUEUE, index)
     }
 
     fun toggleShuffle() {
@@ -186,13 +211,57 @@ class PlayerConnection(context: Context) {
         _state.update { it.copy(speed = speed) }
     }
 
-    fun sendEqualizer(enabled: Boolean, bands: FloatArray, bass: Int, virtual: Int) {
+    fun setVolume(volume: Float) {
+        val v = volume.coerceIn(0f, 1f)
+        controller?.volume = v
+        _state.update { it.copy(volume = v) }
+    }
+
+    /** Keeps the current track looping while a second song is mixed on top. */
+    fun holdForMix(active: Boolean) {
+        val c = controller ?: return
+        if (active) {
+            if (preMixRepeatMode == null) preMixRepeatMode = c.repeatMode
+            c.repeatMode = Player.REPEAT_MODE_ONE
+        } else {
+            preMixRepeatMode?.let { c.repeatMode = it }
+            preMixRepeatMode = null
+        }
+    }
+
+    private fun sendTransport(action: String, index: Int = 0) {
+        val c = controller ?: run {
+            connect()
+            return
+        }
+        val args = Bundle().apply {
+            putString(PlaybackKeys.KEY_ACTION, action)
+            putInt(PlaybackKeys.KEY_INDEX, index)
+        }
+        runCatching {
+            c.sendCustomCommand(
+                SessionCommand(PlaybackKeys.COMMAND_TRANSPORT, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    fun sendEqualizer(
+        enabled: Boolean,
+        bands: FloatArray,
+        preamp: Float,
+        bass: Float,
+        treble: Float,
+        space: Int
+    ) {
         val c = controller ?: return
         val args = Bundle().apply {
             putBoolean(PlaybackKeys.KEY_ENABLED, enabled)
             putFloatArray(PlaybackKeys.KEY_BANDS, bands)
-            putInt(PlaybackKeys.KEY_BASS, bass)
-            putInt(PlaybackKeys.KEY_VIRTUAL, virtual)
+            putFloat(PlaybackKeys.KEY_PREAMP, preamp)
+            putFloat(PlaybackKeys.KEY_BASS, bass)
+            putFloat(PlaybackKeys.KEY_TREBLE, treble)
+            putInt(PlaybackKeys.KEY_SPACE, space)
         }
         runCatching {
             c.sendCustomCommand(SessionCommand(PlaybackKeys.COMMAND_EQUALIZER, Bundle.EMPTY), args)

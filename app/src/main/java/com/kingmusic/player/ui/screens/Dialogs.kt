@@ -89,7 +89,9 @@ private fun FieldBox(
 @Composable
 fun EditSongDialog(
     song: Song,
+    tagBusy: Boolean = false,
     onSave: (title: String, artist: String, album: String) -> Unit,
+    onTagWrite: ((title: String, artist: String, album: String) -> Unit)? = null,
     onPickArtwork: (Uri) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit
@@ -98,6 +100,7 @@ fun EditSongDialog(
     var title by remember { mutableStateOf(song.title) }
     var artist by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
+    var writeTags by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -143,6 +146,30 @@ fun EditSongDialog(
         Spacer(Modifier.height(10.dp))
         FieldBox(value = album, onChange = { album = it }, label = "Album")
 
+        if (onTagWrite != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Also write into the file's tags",
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        color = p.text
+                    )
+                    Text(
+                        text = "Updates the title, artist, album and (if changed) the cover inside the original MP3, FLAC or M4A file. Android may ask you to allow editing this file.",
+                        style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
+                        color = p.muted
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                com.kingmusic.player.ui.components.KingToggle(
+                    checked = writeTags,
+                    onCheckedChange = { writeTags = it },
+                    enabled = !tagBusy
+                )
+            }
+        }
+
         Spacer(Modifier.height(16.dp))
 
         Row(
@@ -166,8 +193,11 @@ fun EditSongDialog(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
-                    .clickable {
+                    .clickable(enabled = !tagBusy) {
                         onSave(title, artist, album)
+                        if (writeTags && onTagWrite != null) {
+                            onTagWrite(title, artist, album)
+                        }
                         onDismiss()
                     }
                     .padding(horizontal = 20.dp, vertical = 11.dp),
@@ -177,14 +207,14 @@ fun EditSongDialog(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = Color(0xFF07070C),
+                        tint = p.onAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Save",
+                        text = if (tagBusy) "Saving…" else "Save",
                         style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                        color = Color(0xFF07070C)
+                        color = p.onAccent
                     )
                 }
             }
@@ -303,7 +333,7 @@ fun AddToPlaylistDialog(
                 Text(
                     text = "Create",
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                    color = Color(0xFF07070C)
+                    color = p.onAccent
                 )
             }
         }
@@ -341,7 +371,7 @@ fun PlaylistNameDialog(
             Text(
                 text = confirmLabel,
                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = Color(0xFF07070C)
+                color = p.onAccent
             )
         }
     }
@@ -378,6 +408,39 @@ fun PlaylistListPanel(
                 )
             }
             trailing()
+        }
+    }
+}
+
+
+
+@Composable
+fun TagReportDialog(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    val p = LocalKingPalette.current
+    SheetScaffold(title = "File tags", onDismiss = onDismiss) {
+        Text(
+            text = message,
+            style = TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp),
+            color = p.text
+        )
+        Spacer(Modifier.height(16.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
+                .clickable(onClick = onDismiss)
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "OK",
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                color = p.onAccent
+            )
         }
     }
 }

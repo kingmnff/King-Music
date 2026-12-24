@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,23 +19,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,20 +39,54 @@ import com.kingmusic.player.ui.components.KingChip
 import com.kingmusic.player.ui.components.SongArtwork
 import com.kingmusic.player.ui.components.formatDuration
 import com.kingmusic.player.ui.theme.LocalKingPalette
-import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
-private val eqBandLabels = listOf("60", "230", "910", "3.6k", "14k")
-
-private val eqPresets = listOf(
-    "Flat" to listOf(0f, 0f, 0f, 0f, 0f),
-    "Bass" to listOf(7f, 5f, 1f, 0f, 0f),
-    "Vocal" to listOf(-2f, 0f, 3f, 4f, 2f),
-    "Rock" to listOf(4f, 2f, -1f, 3f, 5f),
-    "Pop" to listOf(-1f, 2f, 4f, 3f, -1f),
-    "Jazz" to listOf(3f, 1f, 0f, 2f, 3f)
-)
+@Composable
+internal fun KingBottomSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalKingPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = p.bgMid,
+        contentColor = p.text,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 4.dp)
+                    .width(44.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.border)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = title.uppercase(),
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp
+                ),
+                color = p.muted
+            )
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
 
 @Composable
 internal fun SpeedSheet(
@@ -66,9 +94,12 @@ internal fun SpeedSheet(
     onPick: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
-    SheetScaffold(title = "Playback speed", onDismiss = onDismiss) {
-        val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    KingBottomSheet(title = "Playback speed", onDismiss = onDismiss) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
             speeds.forEach { s ->
                 KingChip(
                     text = if (s == 1f) "1x" else "${s}x",
@@ -84,148 +115,6 @@ internal fun SpeedSheet(
 }
 
 @Composable
-internal fun EqualizerSheet(
-    onApply: (Boolean, FloatArray, Int, Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val p = LocalKingPalette.current
-
-    var enabled by remember { mutableStateOf(true) }
-    var bands by remember { mutableStateOf(listOf(0f, 0f, 0f, 0f, 0f)) }
-    var bass by remember { mutableStateOf(0f) }
-    var virtual by remember { mutableStateOf(0f) }
-
-    LaunchedEffect(enabled, bands, bass, virtual) {
-        delay(120)
-        onApply(enabled, bands.toFloatArray(), bass.toInt(), virtual.toInt())
-    }
-
-    SheetScaffold(title = "Equalizer", onDismiss = onDismiss) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            eqPresets.forEach { (name, curve) ->
-                KingChip(
-                    text = name,
-                    selected = bands == curve,
-                    onClick = { bands = curve }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        KingChip(
-            text = if (enabled) "Effects on" else "Effects off",
-            selected = enabled,
-            onClick = { enabled = !enabled }
-        )
-
-        Spacer(Modifier.height(10.dp))
-
-        for (i in 0 until 5) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = eqBandLabels[i],
-                    style = TextStyle(fontSize = 11.sp),
-                    color = p.muted,
-                    modifier = Modifier.width(38.dp)
-                )
-                Slider(
-                    value = bands[i],
-                    onValueChange = { v ->
-                        bands = bands.toMutableList().also { it[i] = v }
-                    },
-                    valueRange = -12f..12f,
-                    modifier = Modifier.weight(1f),
-                    enabled = enabled,
-                    colors = SliderDefaults.colors(
-                        thumbColor = p.primary,
-                        activeTrackColor = p.primary,
-                        inactiveTrackColor = p.cardStrong
-                    )
-                )
-                Text(
-                    text = "${if (bands[i] > 0) "+" else ""}${bands[i].roundToInt()}",
-                    style = TextStyle(fontSize = 11.sp),
-                    color = p.muted,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(28.dp)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Bass",
-                style = TextStyle(fontSize = 11.sp),
-                color = p.muted,
-                modifier = Modifier.width(52.dp)
-            )
-            Slider(
-                value = bass,
-                onValueChange = { bass = it },
-                valueRange = 0f..1000f,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = p.secondary,
-                    activeTrackColor = p.secondary,
-                    inactiveTrackColor = p.cardStrong
-                )
-            )
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Space",
-                style = TextStyle(fontSize = 11.sp),
-                color = p.muted,
-                modifier = Modifier.width(52.dp)
-            )
-            Slider(
-                value = virtual,
-                onValueChange = { virtual = it },
-                valueRange = 0f..1000f,
-                modifier = Modifier.weight(1f),
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = p.tertiary,
-                    activeTrackColor = p.tertiary,
-                    inactiveTrackColor = p.cardStrong
-                )
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
-                .clickable(onClick = onDismiss)
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Done",
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                color = Color(0xFF07070C)
-            )
-        }
-    }
-}
-
-@Composable
 internal fun QueueSheet(
     queue: List<Song>,
     state: PlayerUiState,
@@ -234,7 +123,7 @@ internal fun QueueSheet(
 ) {
     val p = LocalKingPalette.current
 
-    SheetScaffold(title = "Up next", onDismiss = onDismiss) {
+    KingBottomSheet(title = "Up next", onDismiss = onDismiss) {
         if (queue.isEmpty()) {
             Text(
                 text = "The queue is empty.",
@@ -312,7 +201,7 @@ internal fun SleepTimerSheet(
     onCancelTimer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    SheetScaffold(title = "Sleep timer", onDismiss = onDismiss) {
+    KingBottomSheet(title = "Sleep timer", onDismiss = onDismiss) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

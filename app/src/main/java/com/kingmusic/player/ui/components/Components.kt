@@ -4,7 +4,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -16,6 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -49,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +69,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +78,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.kingmusic.player.data.AudioEnvelope
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.ui.theme.LocalKingPalette
+import com.kingmusic.player.ui.theme.LocalKingTheme
+import com.kingmusic.player.ui.theme.buttonShapeFor
+import com.kingmusic.player.ui.theme.chipShapeFor
+import com.kingmusic.player.ui.theme.isHardTheme
+import com.kingmusic.player.ui.theme.panelShapeFor
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
@@ -113,11 +126,13 @@ fun GlowIcon(
     background: Color = LocalKingPalette.current.cardStrong,
     enabled: Boolean = true
 ) {
+    val p = LocalKingPalette.current
+    val shape = buttonShapeFor(LocalKingTheme.current)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
         label = "press"
     )
 
@@ -128,8 +143,13 @@ fun GlowIcon(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(CircleShape)
+            .clip(shape)
             .background(background)
+            .border(
+                width = 1.dp,
+                color = p.border.copy(alpha = if (isHardTheme(LocalKingTheme.current)) 0.7f else 0.35f),
+                shape = shape
+            )
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -147,6 +167,12 @@ fun GlowIcon(
     }
 }
 
+private fun Modifier.unusedScaleCompat(scale: Float): Modifier =
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+
 @Composable
 fun PlayPauseButton(
     playing: Boolean,
@@ -155,11 +181,13 @@ fun PlayPauseButton(
     size: Dp = 74.dp
 ) {
     val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
+    val shape = buttonShapeFor(theme)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
         label = "play-press"
     )
 
@@ -193,12 +221,23 @@ fun PlayPauseButton(
                 }
                 .shadow(
                     elevation = 22.dp,
-                    shape = CircleShape,
+                    shape = shape,
                     ambientColor = p.glow,
                     spotColor = p.glow
                 )
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(p.primary, p.secondary)))
+                .clip(shape)
+                .background(
+                    if (theme == com.kingmusic.player.data.KingTheme.WOOD) {
+                        Brush.verticalGradient(listOf(p.primary, p.secondary))
+                    } else {
+                        Brush.linearGradient(listOf(p.primary, p.secondary))
+                    }
+                )
+                .border(
+                    width = if (isHardTheme(theme)) 1.5.dp else 0.dp,
+                    color = if (isHardTheme(theme)) p.glow.copy(alpha = 0.65f) else Color.Transparent,
+                    shape = shape
+                )
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
@@ -209,7 +248,7 @@ fun PlayPauseButton(
             Icon(
                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription = if (playing) "Pause" else "Play",
-                tint = Color(0xFF07070C),
+                tint = p.onAccent,
                 modifier = Modifier.size(size * 0.46f)
             )
         }
@@ -286,11 +325,13 @@ fun SongRow(
     onEdit: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onMix: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
     var menuOpen by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = panelShapeFor(theme, 18.dp)
 
     Row(
         modifier = modifier
@@ -350,6 +391,16 @@ fun SongRow(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false }
             ) {
+                if (onMix != null) {
+                    DropdownMenuItem(
+                        text = { Text("Mix with this song") },
+                        leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onMix()
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Edit song") },
                     leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
@@ -433,7 +484,7 @@ fun KingChip(
     icon: ImageVector? = null
 ) {
     val p = LocalKingPalette.current
-    val shape = RoundedCornerShape(50)
+    val shape = chipShapeFor(LocalKingTheme.current)
     Row(
         modifier = modifier
             .clip(shape)
@@ -488,5 +539,171 @@ fun NeonDivider(modifier: Modifier = Modifier) {
             strokeWidth = size.height,
             cap = StrokeCap.Round
         )
+    }
+}
+
+@Composable
+fun KingToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
+    val hard = isHardTheme(theme)
+    val shape = if (hard) RoundedCornerShape(9.dp) else RoundedCornerShape(50)
+    val thumbShape = if (hard) RoundedCornerShape(6.dp) else CircleShape
+    val trackWidth = 52.dp
+    val trackHeight = 30.dp
+    val thumbSize = 24.dp
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) trackWidth - thumbSize - 6.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        label = "toggle-thumb"
+    )
+    val background by animateColorAsState(
+        targetValue = if (checked) p.primary else p.cardStrong,
+        animationSpec = tween(240),
+        label = "toggle-bg"
+    )
+
+    Box(
+        modifier = modifier
+            .size(trackWidth, trackHeight)
+            .clip(shape)
+            .background(background)
+            .border(1.dp, if (checked) p.primary.copy(alpha = 0.7f) else p.border, shape)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .clip(thumbShape)
+                .background(if (checked) p.onAccent else p.text.copy(alpha = 0.9f))
+        )
+    }
+}
+
+/**
+ * Seek bar that doubles as a real waveform of the track. When [envelope] is
+ * available the bars are painted behind the thumb (played part in the accent,
+ * the rest dimmed) and dragging still scrubs smoothly.
+ */
+@Composable
+fun KingSeekBar(
+    fraction: Float,
+    onScrubChange: (Float?) -> Unit,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    envelope: AudioEnvelope? = null
+) {
+    val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
+    val hard = isHardTheme(theme)
+    val currentOnScrub by rememberUpdatedState(onScrubChange)
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val shown = (dragFraction ?: fraction).coerceIn(0f, 1f)
+    val height = if (envelope != null) 56.dp else 36.dp
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val f = (offset.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                    currentOnSeek(f)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        val f = (offset.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        dragFraction = f
+                        currentOnScrub(f)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        val f = (change.position.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        dragFraction = f
+                        currentOnScrub(f)
+                    },
+                    onDragEnd = {
+                        dragFraction?.let { currentOnSeek(it) }
+                        dragFraction = null
+                        currentOnScrub(null)
+                    },
+                    onDragCancel = {
+                        dragFraction = null
+                        currentOnScrub(null)
+                    }
+                )
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val trackY = if (envelope != null) h - 10.dp.toPx() else h / 2f
+
+            if (envelope != null && envelope.rms.isNotEmpty()) {
+                val bars = 68
+                val slot = w / bars
+                val midY = trackY - 16.dp.toPx()
+                val maxBar = 30.dp.toPx()
+                for (i in 0 until bars) {
+                    val tMs = (i.toFloat() / bars * envelope.durationMs).toLong()
+                    val v = envelope.valueAt(tMs).coerceIn(0f, 1f)
+                    val bh = 3.dp.toPx() + v * maxBar
+                    val played = (i + 0.5f) / bars <= shown
+                    drawRoundRect(
+                        color = if (played) p.primary.copy(alpha = 0.9f) else p.text.copy(alpha = 0.16f),
+                        topLeft = Offset(i * slot + slot * 0.22f, midY - bh / 2f),
+                        size = Size(slot * 0.56f, bh),
+                        cornerRadius = CornerRadius(slot * 0.28f, slot * 0.28f)
+                    )
+                }
+            }
+
+            val trackH = if (envelope != null) 3.dp.toPx() else 5.dp.toPx()
+            drawRoundRect(
+                color = p.cardStrong,
+                topLeft = Offset(0f, trackY - trackH / 2f),
+                size = Size(w, trackH),
+                cornerRadius = CornerRadius(trackH / 2f)
+            )
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(p.primary, p.secondary)),
+                topLeft = Offset(0f, trackY - trackH / 2f),
+                size = Size(w * shown, trackH),
+                cornerRadius = CornerRadius(trackH / 2f)
+            )
+
+            val thumbR = if (hard) 6.dp.toPx() else 8.dp.toPx()
+            val tx = (w * shown).coerceIn(thumbR, (w - thumbR).coerceAtLeast(thumbR))
+            if (hard) {
+                drawRoundRect(
+                    color = p.primary,
+                    topLeft = Offset(tx - thumbR, trackY - thumbR),
+                    size = Size(thumbR * 2, thumbR * 2),
+                    cornerRadius = CornerRadius(3.dp.toPx())
+                )
+            } else {
+                drawCircle(
+                    color = p.primary.copy(alpha = 0.25f),
+                    radius = thumbR * 1.9f,
+                    center = Offset(tx, trackY)
+                )
+                drawCircle(color = p.primary, radius = thumbR, center = Offset(tx, trackY))
+                drawCircle(
+                    color = p.onAccent,
+                    radius = thumbR * 0.38f,
+                    center = Offset(tx, trackY)
+                )
+            }
+        }
     }
 }
