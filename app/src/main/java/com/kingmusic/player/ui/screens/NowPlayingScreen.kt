@@ -364,7 +364,7 @@ fun NowPlayingScreen(
                 }
 
                 // Swipe hint, only the very first time Now Playing opens.
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = hintVisible,
                     enter = fadeIn(tween(260)),
                     exit = fadeOut(tween(500)),
@@ -388,7 +388,7 @@ fun NowPlayingScreen(
                 }
 
                 // Volume indicator while dragging vertically.
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = volumeDrag != null || showVolume,
                     enter = fadeIn(tween(140)),
                     exit = fadeOut(tween(240)),

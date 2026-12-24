@@ -65,10 +65,7 @@ class PlaybackService : MediaSessionService() {
 
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (!suppressTransitionFade &&
-                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
-                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAY)
-            ) {
+            if (!suppressTransitionFade && mediaItem != null) {
                 beginFadeIn(300)
             }
             publishWidgetSnapshot()
@@ -122,7 +119,7 @@ class PlaybackService : MediaSessionService() {
         fadeJob?.cancel()
         releaseEffects()
         session?.run {
-            removeListener(playerListener)
+            player.removeListener(playerListener)
             player.release()
             release()
         }
@@ -187,7 +184,8 @@ class PlaybackService : MediaSessionService() {
     private fun beginFadeIn(durationMs: Long) {
         val player = session?.player ?: return
         fadeJob?.cancel()
-        val myJob = scope.launch {
+        var myJob: Job? = null
+        myJob = scope.launch {
             try {
                 player.volume = 0f
                 val steps = 16
@@ -210,7 +208,8 @@ class PlaybackService : MediaSessionService() {
         fadeJob?.cancel()
         val startVolume = player.volume.coerceIn(0f, 1f)
         suppressTransitionFade = true
-        val myJob = scope.launch {
+        var myJob: Job? = null
+        myJob = scope.launch {
             try {
                 val outSteps = 8
                 for (i in 1..outSteps) {

@@ -317,7 +317,7 @@ private fun DrawScope.drawAuroraRibbons(
             val x = w * s / steps
             val t = s.toFloat() / steps
             val sample = sample(envelope, pos, (t * 900L - 450L).toLong() + layer * 120L, false)
-            val sway = sin(t * 6.3 + layer * 1.7 + pos / 1700.0) * h * 0.035f
+            val sway = (sin(t * 6.3 + layer * 1.7 + pos / 1700.0) * h * 0.035f).toFloat()
             val y = baseY + sway - sample * h * 0.12f * amplitude
             if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
