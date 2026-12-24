@@ -33,10 +33,10 @@ jobs:
 
       - name: Unpack and inspect zip
         run: |
-          ls -la King-Music-smooth-equalizer.zip
-          unzip -l King-Music-smooth-equalizer.zip | head -n 120
+          ls -la King-Music-visualizers-expanded.zip
+          unzip -l King-Music-visualizers-expanded.zip | head -n 120
           rm -rf /tmp/uploaded && mkdir -p /tmp/uploaded
-          unzip -q -o King-Music-smooth-equalizer.zip -d /tmp/uploaded
+          unzip -q -o King-Music-visualizers-expanded.zip -d /tmp/uploaded
           echo "=== project files ==="
           find /tmp/uploaded -maxdepth 4 \( -name "settings.gradle*" -o -name "gradlew" -o -name "AndroidManifest.xml" -o -name "*.apk" \) | head -n 60
 
@@ -70,10 +70,10 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: smooth-eq-${{ github.run_number }}
-          name: KING MUSIC smooth equalizer ${{ github.run_number }}
+          tag_name: visualizers-expanded-${{ github.run_number }}
+          name: KING MUSIC visualizers expanded ${{ github.run_number }}
           body: |
-            Built from the uploaded King-Music-smooth-equalizer zip.
+            Built from the uploaded King-Music-visualizers-expanded zip.
             Install `app-debug.apk` (debug-signed, installs on any phone).
             `app-release-unsigned.apk` is the release build without a signature.
           files: out/*.apk
