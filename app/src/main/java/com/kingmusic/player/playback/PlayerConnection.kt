@@ -213,7 +213,18 @@ class PlayerConnection(context: Context) {
 
     fun setVolume(volume: Float) {
         val v = volume.coerceIn(0f, 1f)
-        controller?.volume = v
+        val c = controller
+        if (c != null) {
+            val args = Bundle().apply { putFloat(PlaybackKeys.KEY_VOLUME, v) }
+            runCatching {
+                c.sendCustomCommand(
+                    SessionCommand(PlaybackKeys.COMMAND_VOLUME, Bundle.EMPTY),
+                    args
+                )
+            }
+        } else {
+            controller?.volume = v
+        }
         _state.update { it.copy(volume = v) }
     }
 

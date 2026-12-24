@@ -99,6 +99,7 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
             runCatching { settingsRepo.applyDefaultsIfNeeded() }
             val initialEq = runCatching { settingsRepo.equalizer.first() }.getOrNull() ?: EqualizerSettings()
             _equalizer.value = initialEq
+            sendEq(initialEq)
         }
         viewModelScope.launch {
             player.state.map { it.connected }.distinctUntilChanged().collect { connected ->

@@ -30,12 +30,14 @@ import kotlin.math.roundToInt
 object PlaybackKeys {
     const val COMMAND_EQUALIZER = "com.kingmusic.player.EQUALIZER"
     const val COMMAND_TRANSPORT = "com.kingmusic.player.TRANSPORT"
+    const val COMMAND_VOLUME = "com.kingmusic.player.VOLUME"
     const val KEY_ENABLED = "enabled"
     const val KEY_BANDS = "bands"
     const val KEY_PREAMP = "preamp"
     const val KEY_BASS = "bass"
     const val KEY_TREBLE = "treble"
     const val KEY_SPACE = "space"
+    const val KEY_VOLUME = "volume"
     const val KEY_ACTION = "action"
     const val KEY_INDEX = "index"
     const val ACTION_NEXT = "next"
@@ -54,6 +56,8 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var fadeJob: Job? = null
     private var suppressTransitionFade = false
+    private var targetVolume = 1f
+    private var suppressTargetVolumeUpdate = false
 
     private var hasEqState = false
     private var eqEnabled = true
@@ -87,6 +91,12 @@ class PlaybackService : MediaSessionService() {
             if (hasEqState) {
                 releaseEffects()
                 applyEffects(eqEnabled, eqBands, eqPreamp, eqBass, eqTreble, eqSpace)
+            }
+        }
+
+        override fun onVolumeChanged(volume: Float) {
+            if (!suppressTargetVolumeUpdate) {
+                targetVolume = volume.coerceIn(0f, 1f)
             }
         }
     }
@@ -137,6 +147,7 @@ class PlaybackService : MediaSessionService() {
                 .buildUpon()
                 .add(SessionCommand(PlaybackKeys.COMMAND_EQUALIZER, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackKeys.COMMAND_TRANSPORT, Bundle.EMPTY))
+                .add(SessionCommand(PlaybackKeys.COMMAND_VOLUME, Bundle.EMPTY))
                 .build()
 
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -177,6 +188,14 @@ class PlaybackService : MediaSessionService() {
                 }
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
+            if (customCommand.customAction == PlaybackKeys.COMMAND_VOLUME) {
+                val v = args.getFloat(PlaybackKeys.KEY_VOLUME, 1f).coerceIn(0f, 1f)
+                targetVolume = v
+                if (fadeJob?.isActive != true) {
+                    session.player.volume = v
+                }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
         }
     }
@@ -184,6 +203,7 @@ class PlaybackService : MediaSessionService() {
     private fun beginFadeIn(durationMs: Long) {
         val player = session?.player ?: return
         fadeJob?.cancel()
+        suppressTargetVolumeUpdate = true
         var myJob: Job? = null
         myJob = scope.launch {
             try {
@@ -193,11 +213,14 @@ class PlaybackService : MediaSessionService() {
                 for (i in 1..steps) {
                     if (!isActive) break
                     delay(stepMs)
-                    player.volume = i.toFloat() / steps
+                    player.volume = targetVolume * (i.toFloat() / steps)
                 }
-                if (isActive) player.volume = 1f
+                if (isActive) player.volume = targetVolume
             } finally {
-                if (fadeJob === myJob) fadeJob = null
+                if (fadeJob === myJob) {
+                    fadeJob = null
+                    suppressTargetVolumeUpdate = false
+                }
             }
         }
         fadeJob = myJob
@@ -208,6 +231,7 @@ class PlaybackService : MediaSessionService() {
         fadeJob?.cancel()
         val startVolume = player.volume.coerceIn(0f, 1f)
         suppressTransitionFade = true
+        suppressTargetVolumeUpdate = true
         var myJob: Job? = null
         myJob = scope.launch {
             try {
@@ -226,13 +250,14 @@ class PlaybackService : MediaSessionService() {
                 for (i in 1..inSteps) {
                     if (!isActive) break
                     delay(18)
-                    player.volume = i.toFloat() / inSteps
+                    player.volume = targetVolume * (i.toFloat() / inSteps)
                 }
-                if (isActive) player.volume = 1f
+                if (isActive) player.volume = targetVolume
             } finally {
                 if (fadeJob === myJob) {
                     suppressTransitionFade = false
                     fadeJob = null
+                    suppressTargetVolumeUpdate = false
                 }
             }
         }

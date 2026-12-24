@@ -227,6 +227,9 @@ fun LibraryScreen(
             playerState = playerState,
             onQueueIndex = onQueueIndex,
             onPlay = onPlay,
+            onEditSong = onEditSong,
+            onAddToPlaylist = onAddToPlaylist,
+            onMixSong = onMixSong,
             onBack = { categoryKey = null },
             modifier = modifier
         )
@@ -512,6 +515,9 @@ private fun QueueCategory(
     playerState: PlayerUiState,
     onQueueIndex: (Int) -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
+    onEditSong: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    onMixSong: (Song) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -578,8 +584,9 @@ private fun QueueCategory(
                         isCurrent = current,
                         isPlaying = playerState.isPlaying,
                         onClick = { onQueueIndex(index) },
-                        onEdit = {},
-                        onAddToPlaylist = {}
+                        onEdit = { onEditSong(song) },
+                        onAddToPlaylist = { onAddToPlaylist(song) },
+                        onMix = { onMixSong(song) }
                     )
                 }
             }
