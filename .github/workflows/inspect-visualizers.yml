@@ -1,0 +1,24 @@
+name: Inspect uploaded visualizers zip
+
+on:
+  push:
+    branches: [inspect-visualizers]
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Print source around Visualizer error
+        run: |
+          rm -rf /tmp/up && mkdir -p /tmp/up
+          unzip -q -o King-Music-visualizers-expanded.zip -d /tmp/up
+          F=$(find /tmp/up -name Visualizer.kt | head -n 1)
+          echo "FILE=$F"
+          nl -ba "$F" | sed -n '360,430p'
+          echo "=== all kotlin files differing from main? ==="
+          find /tmp/up -name "*.kt" | wc -l
+          ls -la /tmp/up
