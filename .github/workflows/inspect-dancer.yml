@@ -1,0 +1,31 @@
+name: Inspect dancer zip
+
+on:
+  push:
+    branches: [smooth-equalizer]
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inspect archive
+        run: |
+          echo "=== archive type ==="
+          file @dancer.zip
+          echo "=== listing ==="
+          unzip -l @dancer.zip
+          rm -rf /tmp/dancer && mkdir -p /tmp/dancer
+          unzip -o @dancer.zip -d /tmp/dancer >/dev/null
+          echo "=== extracted files ==="
+          find /tmp/dancer -type f | sort | head -100
+          echo "=== sample file headers ==="
+          find /tmp/dancer -type f | sort | head -20 | while read f; do
+            echo "--- $f ---"
+            file "$f"
+            head -c 300 "$f" | tr -cd '[:print:]\n' | head -c 300
+            echo
+          done
