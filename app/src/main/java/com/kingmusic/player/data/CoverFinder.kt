@@ -3,7 +3,6 @@ package com.kingmusic.player.data
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
-import android.provider.MediaStore
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -25,7 +24,7 @@ object CoverFinder {
         val bytes: ByteArray,
         val label: String
     ) {
-        val mime: String? = sniffImageMime(bytes)
+        val mime: String? = CoverFinder.sniffImageMime(bytes)
     }
 
     enum class Source { EMBEDDED, FOLDER_IMAGE, ALBUM_ART }
@@ -65,13 +64,13 @@ object CoverFinder {
 
     private fun embeddedCandidates(context: Context, song: Song): List<Candidate> {
         val bytes = readLimited(context, song.uri) ?: return emptyList()
-        val results = mutableListOf<Candidate>()
+        val pictures = mutableListOf<ByteArray>()
 
-        extractId3Pictures(bytes, results)
-        if (results.isEmpty()) extractFlacPicture(bytes, results)
-        if (results.isEmpty()) extractMp4Covr(bytes, results)
+        extractId3Pictures(bytes, pictures)
+        if (pictures.isEmpty()) extractFlacPicture(bytes, pictures)
+        if (pictures.isEmpty()) extractMp4Covr(bytes, pictures)
 
-        return results.take(3).mapIndexed { i, b ->
+        return pictures.take(3).mapIndexed { i, b ->
             Candidate(
                 source = Source.EMBEDDED,
                 bytes = b,
@@ -218,7 +217,6 @@ object CoverFinder {
     // ---- MP4 covr atom ----
 
     private fun extractMp4Covr(data: ByteArray, out: MutableList<ByteArray>) {
-        var pos = 0
         findCovr(data, 0, data.size, out, depth = 0)
     }
 
@@ -267,7 +265,7 @@ object CoverFinder {
         val files = dir.listFiles() ?: return emptyList()
         val images = files.filter {
             it.isFile && it.extension.lowercase() in IMAGE_EXTENSIONS &&
-                it.length() in 1024..MAX_CANDIDATE_BYTES
+                it.length() in 1024L..MAX_CANDIDATE_BYTES.toLong()
         }
         if (images.isEmpty()) return emptyList()
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -567,7 +568,6 @@ private fun DrawScope.drawHacker(p: KingPalette, w: Float, h: Float, angle: Doub
         typeface = android.graphics.Typeface.MONOSPACE
     }
     val canvas = drawContext.canvas.nativeCanvas
-
     for (c in 0 until columns) {
         val seed = sin(c * 12.33 + 1.1).toFloat().let { it - floor(it.toDouble()).toFloat() }
         val speed = 5.0f + seed * 8.0f
