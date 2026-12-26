@@ -76,6 +76,7 @@ fun SettingsScreen(
     hasCustomBackground: Boolean,
     visualizer: VisualizerStyle,
     adaptiveFocus: Boolean,
+    dancerMascot: Boolean,
     songCount: Int,
     scanning: Boolean,
     onSelectTheme: (KingTheme) -> Unit,
@@ -86,6 +87,7 @@ fun SettingsScreen(
     onClearBackground: () -> Unit,
     onSelectVisualizer: (VisualizerStyle) -> Unit,
     onSetAdaptiveFocus: (Boolean) -> Unit,
+    onSetDancerMascot: (Boolean) -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -150,25 +152,27 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        SectionTitle(t("Theme"))
-        Spacer(Modifier.height(10.dp))
-
-        KingTheme.entries.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                pair.forEach { entry ->
-                    ThemeCard(
-                        theme = entry,
-                        selected = entry == theme,
-                        onClick = { onSelectTheme(entry) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+        KingTheme.ThemeGroup.entries.forEach { group ->
+            SectionTitle(t(group.label))
             Spacer(Modifier.height(10.dp))
+            KingTheme.entries.filter { it.group == group }.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { entry ->
+                        ThemeCard(
+                            theme = entry,
+                            selected = entry == theme,
+                            onClick = { onSelectTheme(entry) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(4.dp))
         }
 
         Spacer(Modifier.height(8.dp))
@@ -277,6 +281,31 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
         SectionTitle(t("Focus mode"))
         Spacer(Modifier.height(10.dp))
+
+        GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = t("Dancing mascot"),
+                        style = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = p.text
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = t("A little dancer bounces over the album art while a song plays. Turn it off for a plain cover."),
+                        style = TextStyle(fontSize = 11.5.sp, lineHeight = 17.sp),
+                        color = p.muted
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                KingToggle(
+                    checked = dancerMascot,
+                    onCheckedChange = onSetDancerMascot
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

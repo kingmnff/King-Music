@@ -1,8 +1,6 @@
 name: Build uploaded source zip
 
 on:
-  push:
-    branches: [smooth-equalizer]
   workflow_dispatch:
 
 concurrency:

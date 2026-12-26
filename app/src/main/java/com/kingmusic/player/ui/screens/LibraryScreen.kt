@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -110,6 +111,7 @@ import com.kingmusic.player.ui.i18n.t
 import com.kingmusic.player.ui.i18n.tf
 import com.kingmusic.player.ui.theme.LocalKingPalette
 import com.kingmusic.player.ui.theme.LocalKingTheme
+import com.kingmusic.player.ui.theme.chipShapeFor
 import com.kingmusic.player.ui.theme.cornerFor
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -189,6 +191,8 @@ fun LibraryScreen(
     onQueueIndex: (Int) -> Unit,
     onOpenPlaylists: () -> Unit,
     onSelectionModeChange: (Boolean) -> Unit,
+    importing: Boolean = false,
+    onImportMusic: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
@@ -272,8 +276,10 @@ fun LibraryScreen(
                     artistCount = artists.size,
                     folderCount = folders.size,
                     queueCount = queue.size,
+                    importing = importing,
                     onRequestPermission = onRequestPermission,
                     onRescan = onRescan,
+                    onImportMusic = onImportMusic,
                     onOpenCategory = { picked ->
                         when (picked) {
                             LibraryCategory.PLAYLISTS -> onOpenPlaylists()
@@ -533,8 +539,10 @@ private fun CategoryMenu(
     artistCount: Int,
     folderCount: Int,
     queueCount: Int,
+    importing: Boolean,
     onRequestPermission: () -> Unit,
     onRescan: () -> Unit,
+    onImportMusic: () -> Unit,
     onOpenCategory: (LibraryCategory) -> Unit,
     onShuffleAll: () -> Unit
 ) {
@@ -717,6 +725,71 @@ private fun CategoryMenu(
                 }
             )
         }
+
+        item(key = "import-music") {
+            ImportMusicRow(
+                importing = importing,
+                onClick = onImportMusic
+            )
+        }
+    }
+}
+
+@Composable
+private fun ImportMusicRow(
+    importing: Boolean,
+    onClick: () -> Unit
+) {
+    val p = LocalKingPalette.current
+    val theme = LocalKingTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !importing, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(chipShapeFor(theme))
+                .background(p.primary.copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (importing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = p.onAccent,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.AddCircle,
+                    contentDescription = null,
+                    tint = p.onAccent,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = t("Import music"),
+                style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                color = p.text
+            )
+            Text(
+                text = t("Add audio files from this phone to your library"),
+                style = TextStyle(fontSize = 11.5.sp),
+                color = p.muted
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = p.muted.copy(alpha = 0.7f),
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 

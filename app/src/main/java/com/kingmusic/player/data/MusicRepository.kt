@@ -44,11 +44,113 @@ class MusicRepository(
     suspend fun refresh() {
         _scanning.value = true
         val list = withContext(Dispatchers.IO) {
-            runCatching { querySongs() }.getOrDefault(emptyList())
+            val mediaStore = runCatching { querySongs() }.getOrDefault(emptyList())
+            val imported = runCatching { queryImportedSongs() }.getOrDefault(emptyList())
+            mediaStore + imported
         }
         raw.value = list
         _lastScanCount.value = list.size
         _scanning.value = false
+    }
+
+    private fun queryImportedSongs(): List<RawSong> {
+        val dir = java.io.File(context.filesDir, "Imported")
+        if (!dir.exists()) return emptyList()
+        val files = dir.listFiles()?.filter {
+            it.isFile && it.extension.lowercase() in IMPORT_EXTENSIONS && it.length() > 0
+        }?.sortedBy { it.name.lowercase() } ?: return emptyList()
+        val result = mutableListOf<RawSong>()
+        for (file in files) {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                val duration = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
+                )?.toLongOrNull() ?: 0L
+                if (duration <= 0L) continue
+                val title = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_TITLE
+                )?.trim().orEmpty().ifBlank { file.nameWithoutExtension }
+                val artist = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST
+                )?.trim().orEmpty().cleanArtist()
+                val album = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM
+                )?.trim().orEmpty().ifBlank { "Imported" }
+                val id = -(kotlin.math.abs(file.name.hashCode().toLong()) + 10_000L)
+                result += RawSong(
+                    id = id,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    durationMs = duration,
+                    albumId = 0L,
+                    folderPath = dir.absolutePath,
+                    filePath = file.absolutePath
+                )
+            } catch (_: Throwable) {
+                // Skip unreadable files silently.
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+        return result
+    }
+
+    suspend fun importAudioFiles(uris: List<Uri>): Int = withContext(Dispatchers.IO) {
+        val dir = java.io.File(context.filesDir, "Imported").also { it.mkdirs() }
+        var copied = 0
+        for (uri in uris) {
+            val ok = runCatching {
+                val displayName = queryDisplayName(uri)
+                    ?: "track_${System.currentTimeMillis()}.${extensionForMime(context.contentResolver.getType(uri))}"
+                val safeName = displayName
+                    .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    .ifBlank { "track_${System.currentTimeMillis()}.mp3" }
+                var target = java.io.File(dir, safeName)
+                var counter = 1
+                while (target.exists()) {
+                    val base = safeName.substringBeforeLast('.')
+                    val ext = safeName.substringAfterLast('.', "")
+                    target = java.io.File(dir, if (ext.isEmpty()) "${base}_$counter" else "${base}_$counter.$ext")
+                    counter++
+                }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output ->
+                        var total = 0L
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > MAX_IMPORT_BYTES) error("file too large")
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                    true
+                } ?: false
+            }.getOrElse { false }
+            if (ok) copied++
+        }
+        copied
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+    }.getOrNull()
+
+    private fun extensionForMime(mime: String?): String = when {
+        mime == null -> "mp3"
+        mime.contains("mpeg") || mime.contains("mp3") -> "mp3"
+        mime.contains("mp4") || mime.contains("m4a") -> "m4a"
+        mime.contains("flac") -> "flac"
+        mime.contains("ogg") || mime.contains("opus") -> "ogg"
+        mime.contains("wav") -> "wav"
+        mime.contains("aac") -> "aac"
+        else -> "mp3"
     }
 
     private fun querySongs(): List<RawSong> {
@@ -125,6 +227,17 @@ class MusicRepository(
         }.getOrNull()
     }
 
+    suspend fun saveCustomArtworkBytes(songId: Long, bytes: ByteArray): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(context.filesDir, "artwork").also { it.mkdirs() }
+            val target = File(dir, "song_$songId.jpg")
+            target.writeBytes(bytes)
+            val current = dao.getOverride(songId) ?: SongOverride(songId = songId)
+            dao.upsertOverride(current.copy(artworkPath = target.absolutePath))
+            target.absolutePath
+        }.getOrNull()
+    }
+
     suspend fun clearOverride(songId: Long) {
         withContext(Dispatchers.IO) {
             dao.getOverride(songId)?.artworkPath?.let { path ->
@@ -174,7 +287,8 @@ class MusicRepository(
         albumId = albumId,
         edited = override != null,
         customArtwork = override?.artworkPath,
-        folderPath = folderPath
+        folderPath = folderPath,
+        filePath = filePath
     )
 
     private fun String.cleanArtist(): String {
@@ -189,10 +303,14 @@ class MusicRepository(
         val album: String,
         val durationMs: Long,
         val albumId: Long,
-        val folderPath: String = ""
+        val folderPath: String = "",
+        val filePath: String? = null
     )
 
     companion object {
+        private val IMPORT_EXTENSIONS = setOf("mp3", "m4a", "flac", "ogg", "opus", "wav", "aac")
+        private const val MAX_IMPORT_BYTES = 256L * 1024L * 1024L
+
         fun requiredAudioPermission(): String =
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 Manifest.permission.READ_MEDIA_AUDIO

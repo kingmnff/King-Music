@@ -76,6 +76,7 @@ import com.kingmusic.player.data.KingTheme
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.data.VisualizerStyle
 import com.kingmusic.player.playback.PlayerUiState
+import com.kingmusic.player.ui.components.DancingOverlay
 import com.kingmusic.player.ui.components.GlassPanel
 import com.kingmusic.player.ui.components.GlowIcon
 import com.kingmusic.player.ui.components.KingChip
@@ -127,6 +128,7 @@ fun NowPlayingScreen(
     mixActive: Boolean,
     onOpenMix: () -> Unit,
     onTapArtwork: () -> Unit,
+    showDancer: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val p = LocalKingPalette.current
@@ -366,6 +368,17 @@ fun NowPlayingScreen(
                             song = s,
                             modifier = Modifier.fillMaxSize(),
                             corner = corner
+                        )
+                    }
+
+                    if (showDancer) {
+                        DancingOverlay(
+                            isPlaying = state.isPlaying,
+                            envelope = envelope,
+                            positionMs = state.positionMs,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(side * 0.14f)
                         )
                     }
                 }

@@ -191,6 +191,81 @@ private fun wood(a: Int): KingPalette = when (a) {
     )
 }
 
+/** Minecraft: grass green, dirt brown, sky blue, pixel-stiff shapes. */
+private fun minecraft(a: Int): KingPalette = when (a) {
+    0 -> KingPalette(
+        bgTop = Color(0xFF0B1A0E), bgMid = Color(0xFF16341C), bgBottom = Color(0xFF071009),
+        card = Color(0x2E5FBF6A), cardStrong = Color(0x446FCE74), border = Color(0x664C8F3F),
+        primary = Color(0xFF7FD65A), secondary = Color(0xFF8B5A2B), tertiary = Color(0xFF5AA9E6),
+        text = Color(0xFFEFFBEA), muted = Color(0xFFA9C9A2), glow = Color(0xFF7FD65A),
+        onAccent = Color(0xFF0C2009)
+    )
+    1 -> KingPalette(
+        bgTop = Color(0xFF0A1420), bgMid = Color(0xFF14304A), bgBottom = Color(0xFF060D14),
+        card = Color(0x2E5AA9E6), cardStrong = Color(0x446BBBF0), border = Color(0x663F7FBE),
+        primary = Color(0xFF5AA9E6), secondary = Color(0xFF7FD65A), tertiary = Color(0xFFE8C874),
+        text = Color(0xFFEAF6FF), muted = Color(0xFFA0C0D8), glow = Color(0xFF5AA9E6),
+        onAccent = Color(0xFF08161F)
+    )
+    else -> KingPalette(
+        bgTop = Color(0xFF180E08), bgMid = Color(0xFF32200F), bgBottom = Color(0xFF0E0704),
+        card = Color(0x2EA9713B), cardStrong = Color(0x44C08145), border = Color(0x668B5A2B),
+        primary = Color(0xFFC08145), secondary = Color(0xFF7FD65A), tertiary = Color(0xFF8B5A2B),
+        text = Color(0xFFFBEFE2), muted = Color(0xFFC9AE8C), glow = Color(0xFFC08145),
+        onAccent = Color(0xFF1C1006)
+    )
+}
+
+/** Hacker: phosphor green on black with scanning code lines. */
+private fun hacker(a: Int): KingPalette = when (a) {
+    0 -> KingPalette(
+        bgTop = Color(0xFF000000), bgMid = Color(0xFF021204), bgBottom = Color(0xFF000000),
+        card = Color(0x1622FF44), cardStrong = Color(0x2622FF55), border = Color(0x5533FF66),
+        primary = Color(0xFF39FF6E), secondary = Color(0xFF14CC45), tertiary = Color(0xFFB4FFCB),
+        text = Color(0xFFD2FFDC), muted = Color(0xFF6FA97B), glow = Color(0xFF39FF6E),
+        onAccent = Color(0xFF001405)
+    )
+    1 -> KingPalette(
+        bgTop = Color(0xFF000000), bgMid = Color(0xFF041212), bgBottom = Color(0xFF000000),
+        card = Color(0x1622DDCC), cardStrong = Color(0x2622EEDD), border = Color(0x5533EECC),
+        primary = Color(0xFF2CF6D5), secondary = Color(0xFF12B99F), tertiary = Color(0xFFB0FFF2),
+        text = Color(0xFFD6FFF8), muted = Color(0xFF6FA79D), glow = Color(0xFF2CF6D5),
+        onAccent = Color(0xFF00150F)
+    )
+    else -> KingPalette(
+        bgTop = Color(0xFF000000), bgMid = Color(0xFF101402), bgBottom = Color(0xFF000000),
+        card = Color(0x16CCFF22), cardStrong = Color(0x26DDFF33), border = Color(0x55BBEE33),
+        primary = Color(0xFFC6FF4A), secondary = Color(0xFF8FCC1E), tertiary = Color(0xFFEEFFB0),
+        text = Color(0xFFEFFFD2), muted = Color(0xFF9AA76F), glow = Color(0xFFC6FF4A),
+        onAccent = Color(0xFF141F00)
+    )
+}
+
+/** Anime: soft sakura pinks and lavender light. */
+private fun anime(a: Int): KingPalette = when (a) {
+    0 -> KingPalette(
+        bgTop = Color(0xFF1C0F1A), bgMid = Color(0xFF3A1F36), bgBottom = Color(0xFF120810),
+        card = Color(0x29FFB7D5), cardStrong = Color(0x3DFFC9DF), border = Color(0x59FF9CC7),
+        primary = Color(0xFFFF9CC7), secondary = Color(0xFFC9A6FF), tertiary = Color(0xFFFFD3E8),
+        text = Color(0xFFFFF3F8), muted = Color(0xFFD8AEC4), glow = Color(0xFFFF9CC7),
+        onAccent = Color(0xFF2A0E1E)
+    )
+    1 -> KingPalette(
+        bgTop = Color(0xFF0F1220), bgMid = Color(0xFF232A4A), bgBottom = Color(0xFF090B16),
+        card = Color(0x29A6C8FF), cardStrong = Color(0x3DBBD8FF), border = Color(0x599CC8FF),
+        primary = Color(0xFF9CC8FF), secondary = Color(0xFFFFA6C9), tertiary = Color(0xFFB7A6FF),
+        text = Color(0xFFF2F6FF), muted = Color(0xFFAEB4D8), glow = Color(0xFF9CC8FF),
+        onAccent = Color(0xFF0E1B2A)
+    )
+    else -> KingPalette(
+        bgTop = Color(0xFF161408), bgMid = Color(0xFF33301A), bgBottom = Color(0xFF0F0E04),
+        card = Color(0x29FFE49C), cardStrong = Color(0x3DFFEBAF), border = Color(0x59FFD98A),
+        primary = Color(0xFFFFD98A), secondary = Color(0xFFFF9CC7), tertiary = Color(0xFFC3E88D),
+        text = Color(0xFFFFF8EC), muted = Color(0xFFD8C9A6), glow = Color(0xFFFFD98A),
+        onAccent = Color(0xFF2A1F08)
+    )
+}
+
 fun paletteFor(theme: KingTheme, accent: Int): KingPalette {
     val a = accent.coerceIn(0, 2)
     return when (theme) {
@@ -200,6 +275,9 @@ fun paletteFor(theme: KingTheme, accent: Int): KingPalette {
         KingTheme.CYBER -> cyber(a)
         KingTheme.IVORY -> ivory(a)
         KingTheme.WOOD -> wood(a)
+        KingTheme.MINECRAFT -> minecraft(a)
+        KingTheme.HACKER -> hacker(a)
+        KingTheme.ANIME -> anime(a)
     }
 }
 
@@ -209,7 +287,7 @@ val LocalKingTheme = staticCompositionLocalOf { KingTheme.OBSIDIAN }
 
 fun accentPreviewColors(theme: KingTheme): List<Color> = (0..2).map { paletteFor(theme, it).primary }
 
-/** Rounded and soft for glass, neon, obsidian and ivory; crisp for cyber and wood. */
+/** Rounded and soft for glass, neon, obsidian, ivory and anime; crisp for cyber, wood and minecraft. */
 fun cornerFor(theme: KingTheme, base: Dp): Dp = when (theme) {
     KingTheme.GLASS -> base * 1.6f
     KingTheme.NEON -> base
@@ -217,19 +295,30 @@ fun cornerFor(theme: KingTheme, base: Dp): Dp = when (theme) {
     KingTheme.OBSIDIAN -> base * 1.1f
     KingTheme.IVORY -> base * 1.5f
     KingTheme.WOOD -> base * 0.35f
+    KingTheme.MINECRAFT -> base * 0.06f
+    KingTheme.HACKER -> base * 0.28f
+    KingTheme.ANIME -> base * 1.75f
 }
 
-fun isHardTheme(theme: KingTheme): Boolean = theme == KingTheme.WOOD || theme == KingTheme.CYBER
+fun isHardTheme(theme: KingTheme): Boolean =
+    theme == KingTheme.WOOD || theme == KingTheme.CYBER ||
+        theme == KingTheme.MINECRAFT || theme == KingTheme.HACKER
+
+fun isBlockTheme(theme: KingTheme): Boolean = theme == KingTheme.MINECRAFT
 
 fun buttonShapeFor(theme: KingTheme): Shape = when (theme) {
     KingTheme.CYBER -> RoundedCornerShape(12.dp)
     KingTheme.WOOD -> RoundedCornerShape(9.dp)
+    KingTheme.MINECRAFT -> RoundedCornerShape(2.dp)
+    KingTheme.HACKER -> RoundedCornerShape(5.dp)
     else -> CircleShape
 }
 
 fun chipShapeFor(theme: KingTheme): Shape = when (theme) {
     KingTheme.CYBER -> RoundedCornerShape(9.dp)
     KingTheme.WOOD -> RoundedCornerShape(7.dp)
+    KingTheme.MINECRAFT -> RoundedCornerShape(1.dp)
+    KingTheme.HACKER -> RoundedCornerShape(4.dp)
     else -> RoundedCornerShape(50)
 }
 
@@ -297,8 +386,9 @@ fun KingThemeHost(
     }
 
     val family = when (theme) {
-        KingTheme.CYBER -> FontFamily.Monospace
-        KingTheme.WOOD -> FontFamily.Serif
+        KingTheme.CYBER, KingTheme.HACKER -> FontFamily.Monospace
+        KingTheme.MINECRAFT -> FontFamily.Monospace
+        KingTheme.WOOD, KingTheme.ANIME -> FontFamily.Serif
         else -> FontFamily.SansSerif
     }
     val base = Typography()

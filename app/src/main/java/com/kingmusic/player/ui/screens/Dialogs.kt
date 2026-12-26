@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,13 +40,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingmusic.player.data.AppLanguage
+import com.kingmusic.player.data.CoverFinder
 import com.kingmusic.player.data.PlaylistEntity
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.ui.components.GlassPanel
@@ -120,6 +124,10 @@ private fun PrimaryButton(
 fun EditSongDialog(
     song: Song,
     tagBusy: Boolean = false,
+    coverCandidates: List<CoverFinder.Candidate> = emptyList(),
+    coverLookupBusy: Boolean = false,
+    onFindCovers: (() -> Unit)? = null,
+    onPickCover: ((CoverFinder.Candidate) -> Unit)? = null,
     onSave: (title: String, artist: String, album: String) -> Unit,
     onTagWrite: ((title: String, artist: String, album: String) -> Unit)? = null,
     onPickArtwork: (Uri) -> Unit,
@@ -131,6 +139,7 @@ fun EditSongDialog(
     var artist by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
     var writeTags by remember { mutableStateOf(false) }
+    var showCovers by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -164,8 +173,31 @@ fun EditSongDialog(
                             )
                         }
                     )
+                    if (onFindCovers != null) {
+                        KingChip(
+                            text = t("Original covers"),
+                            selected = false,
+                            icon = Icons.Rounded.Search,
+                            onClick = {
+                                onFindCovers()
+                                showCovers = true
+                            }
+                        )
+                    }
                 }
             }
+        }
+
+        if (showCovers && onFindCovers != null) {
+            Spacer(Modifier.height(12.dp))
+            CoverFinderRow(
+                busy = coverLookupBusy,
+                candidates = coverCandidates,
+                onPick = { candidate ->
+                    onPickCover?.invoke(candidate)
+                    showCovers = false
+                }
+            )
         }
 
         Spacer(Modifier.height(14.dp))
@@ -612,3 +644,89 @@ fun AlbumArtDialog(
         }
     }
 }
+
+/** Horizontal strip of covers found for this track: embedded, folder images, album art. */
+@Composable
+private fun CoverFinderRow(
+    busy: Boolean,
+    candidates: List<CoverFinder.Candidate>,
+    onPick: (CoverFinder.Candidate) -> Unit
+) {
+    val p = LocalKingPalette.current
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = t("Pictures found for this song"),
+            style = TextStyle(fontSize = 11.sp, letterSpacing = 1.4.sp),
+            color = p.muted
+        )
+        Spacer(Modifier.height(8.dp))
+        if (busy && candidates.isEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = p.primary,
+                    strokeWidth = 2.dp
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = t("Looking for the original cover…"),
+                    style = TextStyle(fontSize = 12.sp),
+                    color = p.muted
+                )
+            }
+        } else if (candidates.isEmpty()) {
+            Text(
+                text = t("No cover was found inside the file, next to it, or in the album. You can pick any picture yourself."),
+                style = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
+                color = p.muted
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                candidates.forEach { candidate ->
+                    Column(
+                        modifier = Modifier
+                            .width(88.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.card)
+                            .border(1.dp, p.border, RoundedCornerShape(14.dp))
+                            .clickable { onPick(candidate) }
+                            .padding(6.dp)
+                    ) {
+                        androidx.compose.foundation.Image(
+                            bitmap = rememberCoverBitmap(candidate),
+                            contentDescription = candidate.label,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(76.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = t(candidate.label),
+                            style = TextStyle(fontSize = 9.5.sp),
+                            color = p.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun byteToImageBitmap(bytes: ByteArray) =
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        ?.asImageBitmap()
+
+@Composable
+private fun rememberCoverBitmap(candidate: CoverFinder.Candidate) =
+    androidx.compose.runtime.remember(candidate) {
+        byteToImageBitmap(candidate.bytes) ?: androidx.compose.ui.graphics.ImageBitmap(1, 1)
+    }

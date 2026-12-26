@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kingmusic.player.data.KingTheme
 import com.kingmusic.player.data.MusicRepository
 import com.kingmusic.player.data.Song
 import com.kingmusic.player.data.TagWriter
@@ -98,6 +99,7 @@ fun KingMusicApp(vm: MusicViewModel) {
     val backgroundPath by vm.backgroundPath.collectAsStateWithLifecycle()
     val visualizer by vm.visualizer.collectAsStateWithLifecycle()
     val adaptiveFocus by vm.adaptiveFocus.collectAsStateWithLifecycle()
+    val dancerMascot by vm.dancerMascot.collectAsStateWithLifecycle()
     val songs by vm.songs.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val playlistTracks by vm.playlistTracks.collectAsStateWithLifecycle()
@@ -108,6 +110,13 @@ fun KingMusicApp(vm: MusicViewModel) {
     val tagBusy by vm.tagBusy.collectAsStateWithLifecycle()
     val tagReport by vm.tagReport.collectAsStateWithLifecycle()
     val scanning by vm.scanning.collectAsStateWithLifecycle()
+    val importing by vm.importing.collectAsStateWithLifecycle()
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) vm.importFiles(uris)
+    }
 
     var tabName by rememberSaveable { mutableStateOf(KingTab.LIBRARY.name) }
     val tab = KingTab.entries.firstOrNull { it.name == tabName } ?: KingTab.LIBRARY
@@ -272,6 +281,12 @@ fun KingMusicApp(vm: MusicViewModel) {
         if (hasPermission) vm.refresh()
     }
 
+    LaunchedEffect(songs.size) {
+        if (hasPermission && songs.isNotEmpty()) {
+            vm.autoFillAllMissingCovers(songs)
+        }
+    }
+
     LaunchedEffect(tab) {
         if (tab != KingTab.LIBRARY) selectionActive = false
     }
@@ -315,6 +330,7 @@ fun KingMusicApp(vm: MusicViewModel) {
 
     LaunchedEffect(currentSong?.id) {
         vm.ensureEnvelope(currentSong)
+        currentSong?.let { vm.autoFillCoverIfMissing(it) }
     }
     LaunchedEffect(mixState.songId) {
         if (mixState.active) vm.ensureEnvelope(mixSecondSong)
@@ -388,7 +404,9 @@ fun KingMusicApp(vm: MusicViewModel) {
                                 onMixSong = { song -> mixPickerFor = song },
                                 onQueueIndex = { index -> vm.player.seekToQueueIndex(index) },
                                 onOpenPlaylists = { tabName = KingTab.PLAYLISTS.name },
-                                onSelectionModeChange = { selectionActive = it }
+                                onSelectionModeChange = { selectionActive = it },
+                                importing = importing,
+                                onImportMusic = { importLauncher.launch(arrayOf("audio/*")) }
                             )
 
                             KingTab.PLAYLISTS -> PlaylistsScreen(
@@ -416,6 +434,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                                 hasCustomBackground = backgroundPath != null,
                                 visualizer = visualizer,
                                 adaptiveFocus = adaptiveFocus,
+                                dancerMascot = dancerMascot,
                                 songCount = songs.size,
                                 scanning = scanning,
                                 onSelectTheme = { vm.setTheme(it) },
@@ -426,6 +445,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                                 onClearBackground = { vm.clearCustomBackground() },
                                 onSelectVisualizer = { vm.setVisualizer(it) },
                                 onSetAdaptiveFocus = { vm.setAdaptiveFocus(it) },
+                                onSetDancerMascot = { vm.setDancerMascot(it) },
                                 onRescan = { vm.refresh() }
                             )
                         }
@@ -498,6 +518,7 @@ fun KingMusicApp(vm: MusicViewModel) {
                     onRequestMix = { currentSong?.let { mixPickerFor = it } },
                     mixActive = mixState.active,
                     onOpenMix = { if (mixState.active) mixOpen = true },
+                    showDancer = dancerMascot,
                     onTapArtwork = {
                         nowPlayingOpen = false
                         tabName = KingTab.LIBRARY.name
@@ -562,9 +583,15 @@ fun KingMusicApp(vm: MusicViewModel) {
         }
 
         editingSong?.let { song ->
+            val coverCandidates by vm.coverCandidates.collectAsStateWithLifecycle()
+            val coverBusy by vm.coverLookupBusy.collectAsStateWithLifecycle()
             EditSongDialog(
                 song = song,
                 tagBusy = tagBusy,
+                coverCandidates = coverCandidates[song.id].orEmpty(),
+                coverLookupBusy = song.id in coverBusy,
+                onFindCovers = { vm.findOriginalCovers(song) },
+                onPickCover = { candidate -> vm.applyCoverCandidate(song.id, candidate) },
                 onSave = { title, artist, album ->
                     vm.saveEdit(song.id, title, artist, album)
                 },
@@ -572,7 +599,10 @@ fun KingMusicApp(vm: MusicViewModel) {
                     requestTagWrite(song, title, artist, album)
                 },
                 onPickArtwork = { uri -> vm.setCustomArtwork(song.id, uri) },
-                onReset = { vm.clearEdit(song.id) },
+                onReset = {
+                    vm.clearEdit(song.id)
+                    vm.clearCoverCandidates(song.id)
+                },
                 onDismiss = { editingSongId = null }
             )
         }

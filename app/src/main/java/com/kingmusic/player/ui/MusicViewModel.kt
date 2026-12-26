@@ -9,6 +9,7 @@ import com.kingmusic.player.KingApp
 import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.AudioEnvelope
 import com.kingmusic.player.data.BackdropStyle
+import com.kingmusic.player.data.CoverFinder
 import com.kingmusic.player.data.EqualizerSettings
 import com.kingmusic.player.data.KingTheme
 import com.kingmusic.player.data.PlaylistEntity
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -79,6 +81,9 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
     val adaptiveFocus: StateFlow<Boolean> = settingsRepo.adaptiveFocus
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    val dancerMascot: StateFlow<Boolean> = settingsRepo.dancerMascot
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     val playerState: StateFlow<PlayerUiState> = app.player.state
     val mixState: StateFlow<MixState> = app.mixer.state
 
@@ -96,6 +101,15 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
 
     private val _tagReport = MutableStateFlow<String?>(null)
     val tagReport: StateFlow<String?> = _tagReport.asStateFlow()
+
+    private val _coverCandidates = MutableStateFlow<Map<Long, List<CoverFinder.Candidate>>>(emptyMap())
+    val coverCandidates: StateFlow<Map<Long, List<CoverFinder.Candidate>>> = _coverCandidates.asStateFlow()
+
+    private val _coverLookupBusy = MutableStateFlow<Set<Long>>(emptySet())
+    val coverLookupBusy: StateFlow<Set<Long>> = _coverLookupBusy.asStateFlow()
+
+    private val _importing = MutableStateFlow(false)
+    val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
     private val envelopeAttempted = mutableSetOf<Long>()
     private var eqSendJob: Job? = null
@@ -164,6 +178,10 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
 
     fun setAdaptiveFocus(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setAdaptiveFocus(enabled) }
+    }
+
+    fun setDancerMascot(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setDancerMascot(enabled) }
     }
 
     suspend fun consumeGestureHint(): Boolean = settingsRepo.consumeGestureHint()
@@ -363,6 +381,117 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
 
     fun noteTagMessage(message: String) {
         _tagReport.value = message
+    }
+
+    // ---- cover discovery ----
+
+    fun findOriginalCovers(song: Song, autoApplyFirst: Boolean = false) {
+        if (song.id in _coverLookupBusy.value) return
+        _coverLookupBusy.value = _coverLookupBusy.value + song.id
+        viewModelScope.launch {
+            val found = runCatching { CoverFinder.find(app, song) }.getOrDefault(emptyList())
+            _coverCandidates.value = _coverCandidates.value + (song.id to found)
+            _coverLookupBusy.value = _coverLookupBusy.value - song.id
+            if (autoApplyFirst && found.isNotEmpty() && song.customArtwork == null) {
+                applyCoverCandidate(song.id, found.first())
+            }
+        }
+    }
+
+    fun clearCoverCandidates(songId: Long) {
+        _coverCandidates.value = _coverCandidates.value - songId
+    }
+
+    /**
+     * Applies one of the discovered covers. Embedded and folder images are
+     * saved straight from their bytes into the app's artwork store; album-art
+     * candidates are streamed from the MediaStore Uri.
+     */
+    fun applyCoverCandidate(songId: Long, candidate: CoverFinder.Candidate) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { repo.saveCustomArtworkBytes(songId, candidate.bytes) }.isSuccess
+            }
+            if (ok) {
+                repo.refresh()
+            }
+        }
+    }
+
+    /**
+     * Automatic companion for uploaded or missing covers: when a song has no
+     * custom art and no album art, look for the first original cover once and
+     * store it so the list shows a real picture instead of a placeholder.
+     */
+    fun autoFillCoverIfMissing(song: Song) {
+        if (song.customArtwork != null) return
+        if (song.id in _coverLookupBusy.value) return
+        if (_coverCandidates.value.containsKey(song.id)) return
+        val hasArt = runCatching {
+            song.artworkUri?.let { uri ->
+                app.contentResolver.openInputStream(uri)?.use { true }
+            } ?: false
+        }.getOrNull() ?: false
+        if (hasArt) return
+        findOriginalCovers(song, autoApplyFirst = true)
+    }
+
+    private var autoFillJob: Job? = null
+
+    /**
+     * Background pass over the library: songs with no artwork at all get the
+     * first original picture found (embedded, folder or album art). Runs one
+     * song at a time so it stays light, and never touches songs that already
+     * have a cover or a user-chosen image.
+     */
+    fun autoFillAllMissingCovers(songs: List<Song>) {
+        autoFillJob?.cancel()
+        if (songs.isEmpty()) return
+        autoFillJob = viewModelScope.launch {
+            var handled = 0
+            for (song in songs) {
+                if (song.customArtwork != null) continue
+                if (handled >= 40) break
+                val hasArt = withContext(Dispatchers.IO) {
+                    runCatching {
+                        song.artworkUri?.let { uri ->
+                            app.contentResolver.openInputStream(uri)?.use { true }
+                        } ?: false
+                    }.getOrDefault(false)
+                }
+                if (hasArt) continue
+                handled++
+                val found = runCatching { CoverFinder.find(app, song) }.getOrDefault(emptyList())
+                if (found.isNotEmpty()) {
+                    runCatching { repo.saveCustomArtworkBytes(song.id, found.first().bytes) }
+                }
+                kotlinx.coroutines.delay(60)
+            }
+            if (handled > 0) repo.refresh()
+        }
+    }
+
+    fun applyFirstCandidate(songId: Long) {
+        val first = _coverCandidates.value[songId]?.firstOrNull() ?: return
+        applyCoverCandidate(songId, first)
+    }
+
+    // ---- importing ----
+
+    fun importFiles(uris: List<Uri>) {
+        if (uris.isEmpty() || _importing.value) return
+        _importing.value = true
+        viewModelScope.launch {
+            val copied = runCatching { repo.importAudioFiles(uris) }.getOrDefault(0)
+            _importing.value = false
+            val fa = language.value == AppLanguage.FA
+            _tagReport.value = when {
+                copied > 0 -> if (fa) "$copied آهنگ وارد کتابخانه شد" else "$copied songs added to your library"
+                fa -> "هیچ فایلی وارد نشد"
+                else -> "No files were added."
+            }
+            if (copied > 0) repo.refresh()
+        }
     }
 
     // ---- playlists ----

@@ -133,6 +133,9 @@ class KingWidgetProvider : AppWidgetProvider() {
             KingTheme.CYBER -> R.drawable.widget_bg_cyber
             KingTheme.IVORY -> R.drawable.widget_bg_ivory
             KingTheme.WOOD -> R.drawable.widget_bg_wood
+            KingTheme.MINECRAFT -> R.drawable.widget_bg_obsidian
+            KingTheme.HACKER -> R.drawable.widget_bg_neon
+            KingTheme.ANIME -> R.drawable.widget_bg_glass
         }
 
         private fun loadArtwork(context: Context, artwork: String?): Bitmap? {

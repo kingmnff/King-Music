@@ -1,0 +1,105 @@
+name: Convert dancer animation
+
+on:
+  push:
+    branches: [smooth-equalizer]
+    paths:
+      - "@dancer.zip"
+      - ".github/workflows/convert-dancer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unpack and probe
+        run: |
+          rm -rf /tmp/dancer && mkdir -p /tmp/dancer
+          unzip -o @dancer.zip -d /tmp/dancer
+          SRC=$(find /tmp/dancer -type f \( -name "*.webm" -o -name "*.gif" -o -name "*.mp4" \) | head -n 1)
+          echo "SRC=$SRC"
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames,pix_fmt -show_entries format=duration -of default=nw=1 "$SRC"
+          echo "SRC_PATH=$SRC" >> "$GITHUB_ENV"
+
+      - name: Convert to high quality PNG frames
+        run: |
+          rm -rf app/src/main/assets/dancer
+          mkdir -p app/src/main/assets/dancer
+          # Upscale with Lanczos so edges stay crisp on phone screens, keep the
+          # alpha channel, and emit a numbered PNG sequence for smooth playback.
+          # 360 px keeps the decoded frames small enough for low-RAM phones.
+          ffmpeg -y -i "$SRC_PATH" \
+            -vf "fps=20,scale=360:-2:flags=lanczos,format=rgba" \
+            -compression_level 9 \
+            app/src/main/assets/dancer/frame_%04d.png
+          COUNT=$(ls app/src/main/assets/dancer | wc -l)
+          echo "frames=$COUNT"
+          du -sh app/src/main/assets/dancer
+          # Guard: never ship more than 12 MB of frames.
+          SIZE_KB=$(du -sk app/src/main/assets/dancer | cut -f1)
+          if [ "$SIZE_KB" -gt 12288 ]; then
+            rm -rf app/src/main/assets/dancer && mkdir -p app/src/main/assets/dancer
+            ffmpeg -y -i "$SRC_PATH" \
+              -vf "fps=12,scale=256:-2:flags=lanczos,format=rgba" \
+              -compression_level 9 \
+              app/src/main/assets/dancer/frame_%04d.png
+            du -sh app/src/main/assets/dancer
+          fi
+
+      - name: Commit frames
+        run: |
+          git config user.name "King Music Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add app/src/main/assets/dancer
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Add high quality dancer animation frames"
+            git push
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build APKs
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee gradle-build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          echo "=== errors ==="
+          grep -nE "^e: |error:|What went wrong|Execution failed|> Task .* FAILED" gradle-build.log | head -n 80 || true
+          echo "=== context ==="
+          grep -nE "^e: " -A 4 gradle-build.log | head -n 120 || true
+          exit 1
+
+      - name: Publish APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-themes-dancer-${{ github.run_number }}
+          name: KING MUSIC game themes + dancer ${{ github.run_number }}
+          body: |
+            Built with Minecraft, Hacker and Anime themes, original-cover finder and the dancing mascot.
+            Install `app-debug.apk` (debug-signed, installs on any phone).
+          files: |
+            app/build/outputs/apk/debug/*.apk
+          fail_on_unmatched_files: true

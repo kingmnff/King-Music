@@ -193,6 +193,18 @@ fun KingBackground(
                 KingTheme.WOOD -> {
                     drawWood(p, w, h, angle)
                 }
+
+                KingTheme.MINECRAFT -> {
+                    drawMinecraft(p, w, h, angle)
+                }
+
+                KingTheme.HACKER -> {
+                    drawHacker(p, w, h, angle)
+                }
+
+                KingTheme.ANIME -> {
+                    drawAnime(p, w, h, angle)
+                }
             }
             BackdropStyle.PHOTO -> Unit
             BackdropStyle.AUTO -> Unit
@@ -429,3 +441,252 @@ private fun DrawScope.softBlob(center: Offset, radius: Float, color: Color) {
         center = center
     )
 }
+
+/** Minecraft: pixelated sky, blocky horizon of grass and dirt tiles plus floating cubes. */
+private fun DrawScope.drawMinecraft(p: KingPalette, w: Float, h: Float, angle: Double) {
+    val horizon = h * 0.62f
+    val cell = 28.dp.toPx()
+
+    // Sky bands, drawn square by square so it keeps the pixelated feel.
+    val skyColors = listOf(
+        Color(0xFF3B78C2), Color(0xFF4D8BD4), Color(0xFF66A3E0), Color(0xFF82B9E8)
+    )
+    val bands = 10
+    for (b in 0 until bands) {
+        val y0 = horizon * b / bands
+        val c = skyColors[b.coerceAtMost(skyColors.lastIndex)]
+        drawRect(color = c.copy(alpha = 0.42f), topLeft = Offset(0f, y0), size = Size(w, horizon / bands + 1f))
+    }
+
+    // Pixel sun with a square halo.
+    val sunX = w * 0.76f
+    val sunY = h * 0.16f
+    val sunSize = cell * 2.4f
+    drawRect(
+        color = Color(0xFFFFF3A8).copy(alpha = 0.16f),
+        topLeft = Offset(sunX - sunSize * 1.7f, sunY - sunSize * 1.7f),
+        size = Size(sunSize * 3.4f, sunSize * 3.4f)
+    )
+    drawRect(
+        color = Color(0xFFFFF09A).copy(alpha = 0.78f),
+        topLeft = Offset(sunX, sunY),
+        size = Size(sunSize, sunSize)
+    )
+
+    // Grass strip on top of the dirt below the horizon.
+    val grassHeight = cell * 0.9f
+    for (i in -1..(w / cell).toInt() + 1) {
+        val x = i * cell
+        val shade = if (i % 2 == 0) 0.95f else 0.82f
+        drawRect(
+            color = Color(0xFF4F9E3A).copy(alpha = shade),
+            topLeft = Offset(x, horizon),
+            size = Size(cell + 1f, grassHeight)
+        )
+        // The little notched grass tufts.
+        if (i % 3 == 0) {
+            drawRect(
+                color = Color(0xFF6FC24E),
+                topLeft = Offset(x + cell * 0.2f, horizon + grassHeight * 0.55f),
+                size = Size(cell * 0.35f, grassHeight * 0.8f)
+            )
+        }
+    }
+
+    // Dirt tiles below the grass with a checker variation.
+    var y = horizon + grassHeight
+    var row = 0
+    while (y < h + cell) {
+        for (i in -1..(w / cell).toInt() + 1) {
+            val x = i * cell
+            val dark = (i + row) % 2 == 0
+            drawRect(
+                color = (if (dark) Color(0xFF7A4A24) else Color(0xFF8B5A2B)).copy(alpha = 0.95f),
+                topLeft = Offset(x, y),
+                size = Size(cell + 1f, cell + 1f)
+            )
+            // Speckles that break up the flat tile.
+            if ((i * 7 + row * 3) % 5 == 0) {
+                drawRect(
+                    color = Color(0xFF5E3618),
+                    topLeft = Offset(x + cell * 0.25f, y + cell * 0.3f),
+                    size = Size(cell * 0.22f, cell * 0.22f)
+                )
+            }
+        }
+        y += cell
+        row++
+    }
+
+    // Hovering blocks drifting slowly across the upper screen.
+    val drift = (sin(angle * 0.4) + 1.0).toFloat() / 2f
+    for (k in 0 until 7) {
+        val seed = sin(k * 19.17 + 2.3).toFloat().let { it - floor(it.toDouble()).toFloat() }
+        val bx = ((seed + drift * (0.15f + k * 0.02f)) % 1f) * w
+        val by = h * (0.10f + (k % 4) * 0.11f) + sin(angle + k).toFloat() * h * 0.012f
+        val size = cell * (0.9f + (k % 3) * 0.45f)
+        val tone = when (k % 3) {
+            0 -> Color(0xFF8B5A2B)
+            1 -> Color(0xFF4F9E3A)
+            else -> Color(0xFF9CA8B4)
+        }
+        drawRect(
+            color = tone.copy(alpha = 0.70f),
+            topLeft = Offset(bx, by),
+            size = Size(size, size)
+        )
+        drawRect(
+            color = Color.White.copy(alpha = 0.10f),
+            topLeft = Offset(bx, by),
+            size = Size(size, size * 0.22f)
+        )
+    }
+
+    // Paper-like pixel vignette.
+    drawRect(
+        brush = Brush.radialGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)),
+            center = Offset(w / 2f, h * 0.45f),
+            radius = h * 0.95f
+        )
+    )
+}
+
+/** Hacker: falling columns of green glyphs over pure black with a faint scanline wash. */
+private fun DrawScope.drawHacker(p: KingPalette, w: Float, h: Float, angle: Double) {
+    val glyphs = "01$#%&@!<>/\\|=+*"
+    val columnWidth = 13.dp.toPx()
+    val columns = (w / columnWidth).toInt().coerceAtLeast(10)
+    val rowHeight = 17.dp.toPx()
+    val rows = (h / rowHeight).toInt().coerceAtLeast(10)
+    val paint = android.graphics.Paint().apply {
+        textSize = rowHeight * 0.9f
+        isAntiAlias = false
+        typeface = android.graphics.Typeface.MONOSPACE
+    }
+    val canvas = drawContext.canvas.nativeCanvas
+
+    for (c in 0 until columns) {
+        val seed = sin(c * 12.33 + 1.1).toFloat().let { it - floor(it.toDouble()).toFloat() }
+        val speed = 5.0f + seed * 8.0f
+        val basePhase = seed * 300f
+        val head = ((angle * speed + basePhase).toFloat() % 1f + 1f) % 1f
+        val headRow = (head * (rows + 14)).toInt() - 14
+        val tail = 4 + (seed * 9).toInt()
+
+        for (k in 0 until tail) {
+            val row = headRow - k
+            if (row < 0 || row >= rows) continue
+            val fade = 1f - k.toFloat() / tail
+            val alpha = (0.05f + 0.55f * fade * fade).coerceIn(0f, 0.85f)
+            val color = if (k == 0) p.tertiary.copy(alpha = 0.95f) else p.primary.copy(alpha = alpha)
+            val gi = ((c * 7 + row * 3 + angle.toInt()) % glyphs.length + glyphs.length) % glyphs.length
+            val ch = glyphs[gi]
+            paint.color = color.toArgbInt()
+            paint.alpha = (alpha * 255f).toInt().coerceIn(0, 255)
+            canvas.drawText(ch.toString(), c * columnWidth, row * rowHeight, paint)
+        }
+    }
+
+    // Slow horizontal scanline that sweeps top to bottom.
+    val sweep = ((angle * 0.6) % 1.0).toFloat()
+    val scanY = sweep * h
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, p.primary.copy(alpha = 0.08f), Color.Transparent),
+            startY = scanY - 30f,
+            endY = scanY + 30f
+        ),
+        topLeft = Offset(0f, scanY - 30f),
+        size = Size(w, 60f)
+    )
+
+    // Thin horizontal scan lines over everything.
+    var y = 0f
+    while (y < h) {
+        drawLine(
+            color = Color.Black.copy(alpha = 0.12f),
+            start = Offset(0f, y),
+            end = Offset(w, y),
+            strokeWidth = 1f
+        )
+        y += 3.dp.toPx()
+    }
+}
+
+/** Anime: pastel blobs, drifting sakura petals, soft sparkles. */
+private fun DrawScope.drawAnime(p: KingPalette, w: Float, h: Float, angle: Double) {
+    drawBlobs(p, w, h, angle, strength = 0.7f)
+
+    // A very soft moon/glow behind the title area.
+    softBlob(
+        center = Offset(w * 0.5f, h * 0.16f),
+        radius = w * 0.42f,
+        color = p.tertiary.copy(alpha = 0.10f)
+    )
+
+    val petalCount = 46
+    for (i in 0 until petalCount) {
+        val seedX = sin(i * 17.31 + 0.7).toFloat().let { it - floor(it.toDouble()).toFloat() }
+        val seedY = sin(i * 7.13 + 4.2).toFloat().let { it - floor(it.toDouble()).toFloat() }
+        val speed = 0.7f + (i % 5) * 0.18f
+        val fall = ((seedY + (angle * 0.06 * speed).toFloat()) % 1f + 1f) % 1f
+        val sway = sin(angle * 1.6 + i).toFloat() * w * 0.03f
+        val x = ((seedX + angle.toFloat() * 0.03f * speed) % 1f + 1f) % 1f * w + sway
+        val y = fall * h
+        val size = (2.6f + (i % 4) * 1.4f).dp.toPx()
+        val rotation = (angle.toFloat() * 120f * speed + i * 33f)
+        val c = if (i % 3 == 0) p.primary else if (i % 3 == 1) p.secondary else p.tertiary
+        drawPetal(center = Offset(x, y), size = size, rotationDeg = rotation, color = c.copy(alpha = 0.72f))
+    }
+
+    // A handful of gentle sparkles.
+    for (i in 0 until 18) {
+        val sx = sin(i * 41.7 + 2.1).toFloat().let { it - floor(it.toDouble()).toFloat() } * w
+        val sy = sin(i * 23.9 + 0.4).toFloat().let { it - floor(it.toDouble()).toFloat() } * h * 0.7f
+        val twinkle = ((sin(angle * 3.0 + i * 1.7) + 1.0) / 2.0).toFloat()
+        val r = (1.1f + (i % 3) * 0.7f).dp.toPx()
+        drawCircle(
+            color = p.tertiary.copy(alpha = 0.10f + 0.45f * twinkle),
+            radius = r,
+            center = Offset(sx, sy)
+        )
+    }
+
+    // Light vertical wash so the kind of "soft light" anime look comes through.
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, p.tertiary.copy(alpha = 0.06f), Color.Transparent)
+        )
+    )
+}
+
+private fun DrawScope.drawPetal(center: Offset, size: Float, rotationDeg: Float, color: Color) {
+    // A petal is just a rounded oval rotated arbitrarily.
+    val path = Path()
+    val w = size
+    val h = size * 1.55f
+    path.moveTo(center.x, center.y - h)
+    path.cubicTo(
+        center.x + w * 1.25f, center.y - h * 0.35f,
+        center.x + w * 1.05f, center.y + h * 0.65f,
+        center.x, center.y + h * 0.85f
+    )
+    path.cubicTo(
+        center.x - w * 1.05f, center.y + h * 0.65f,
+        center.x - w * 1.25f, center.y - h * 0.35f,
+        center.x, center.y - h
+    )
+    path.close()
+
+    rotate(degrees = rotationDeg, pivot = center) {
+        drawPath(path = path, color = color)
+    }
+}
+
+private fun androidx.compose.ui.graphics.Color.toArgbInt(): Int = android.graphics.Color.argb(
+    (alpha * 255f + 0.5f).toInt(),
+    (red * 255f + 0.5f).toInt(),
+    (green * 255f + 0.5f).toInt(),
+    (blue * 255f + 0.5f).toInt()
+)

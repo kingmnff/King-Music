@@ -18,18 +18,36 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
+enum class ThemeGroup(val label: String) {
+    CLASSIC("Themes"),
+    GAME("Game themes")
+}
+
 enum class KingTheme(
     val key: String,
     val label: String,
     val blurb: String,
-    val isLight: Boolean = false
+    val isLight: Boolean = false,
+    val group: ThemeGroup = ThemeGroup.CLASSIC
 ) {
     OBSIDIAN("obsidian", "Obsidian", "Satin black with warm gold light"),
     GLASS("glass", "Liquid Glass", "Soft translucent glass"),
     NEON("neon", "Neon Pulse", "Deep black, glowing edges"),
     CYBER("cyber", "Cyberpunk", "Grid, glitch, magenta"),
     IVORY("ivory", "Ivory", "Pearl white, ink and bronze", isLight = true),
-    WOOD("wood", "Walnut", "Traditional wood and brass");
+    WOOD("wood", "Walnut", "Traditional wood and brass"),
+    MINECRAFT(
+        "minecraft", "Minecraft", "Blocks, grass and pixel corners",
+        group = ThemeGroup.GAME
+    ),
+    HACKER(
+        "hacker", "Hacker", "Green code rain on black",
+        group = ThemeGroup.GAME
+    ),
+    ANIME(
+        "anime", "Anime", "Sakura pink, soft light, petals",
+        group = ThemeGroup.GAME
+    );
 
     companion object {
         fun fromKey(key: String?): KingTheme = entries.firstOrNull { it.key == key } ?: OBSIDIAN
@@ -98,6 +116,7 @@ class SettingsRepository(private val context: Context) {
     private val backgroundPathKey = stringPreferencesKey("backgroundPath")
     private val visualizerKey = stringPreferencesKey("visualizer")
     private val adaptiveFocusKey = booleanPreferencesKey("adaptiveFocus")
+    private val dancerKey = booleanPreferencesKey("dancerMascot")
     private val gestureHintKey = booleanPreferencesKey("gestureHintSeen")
     private val defaultsVersionKey = intPreferencesKey("defaultsVersion")
     private val eqEnabledKey = booleanPreferencesKey("eqEnabled")
@@ -121,6 +140,7 @@ class SettingsRepository(private val context: Context) {
         VisualizerStyle.fromKey(it[visualizerKey])
     }
     val adaptiveFocus: Flow<Boolean> = context.dataStore.data.map { it[adaptiveFocusKey] ?: true }
+    val dancerMascot: Flow<Boolean> = context.dataStore.data.map { it[dancerKey] ?: true }
     val gestureHintSeen: Flow<Boolean> = context.dataStore.data.map { it[gestureHintKey] ?: false }
 
     val equalizer: Flow<EqualizerSettings> = context.dataStore.data.map { prefs ->
@@ -177,6 +197,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAdaptiveFocus(enabled: Boolean) {
         context.dataStore.edit { it[adaptiveFocusKey] = enabled }
+    }
+
+    suspend fun setDancerMascot(enabled: Boolean) {
+        context.dataStore.edit { it[dancerKey] = enabled }
     }
 
     suspend fun consumeGestureHint(): Boolean {

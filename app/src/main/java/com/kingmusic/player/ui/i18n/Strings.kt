@@ -248,5 +248,24 @@ private val PersianStrings: Map<String, String> = mapOf(
     "Could not ask Android for write access." to "درخواست اجازه نوشتن از اندروید ممکن نشد.",
     "No app can share these files." to "برنامه‌ای برای اشتراک‌گذاری این فایل‌ها پیدا نشد.",
     "Track A" to "آهنگ اول",
-    "Track B" to "آهنگ دوم"
+    "Track B" to "آهنگ دوم",
+
+    // ---------- themes / game themes ----------
+    "Game themes" to "تم‌های بازی",
+    "Minecraft" to "ماینکرافت",
+    "Blocks, grass and pixel corners" to "مکعب، چمن و گوشه‌های پیکسلی",
+    "Hacker" to "هکری",
+    "Green code rain on black" to "بارش کد سبز روی مشکی",
+    "Anime" to "انیمه‌ای",
+    "Sakura pink, soft light, petals" to "صورتی شکوفه، نور نرم، گلبرگ",
+    "Dancing mascot" to "نشانچه رقصان",
+    "A little dancer bounces over the album art while a song plays. Turn it off for a plain cover." to "یک نشانچه کوچک هنگام پخش روی کاور آلبوم می‌رقصد. برای کاور ساده خاموشش کن.",
+    "Original covers" to "کاورهای اصلی",
+    "Pictures found for this song" to "تصاویر پیدا شده برای این آهنگ",
+    "Looking for the original cover…" to "در جست‌وجوی کاور اصلی…",
+    "No cover was found inside the file, next to it, or in the album. You can pick any picture yourself." to "نه داخل فایل، نه کنارش و نه در آلبوم کاوری پیدا نشد. می‌توانی خودت هر تصویری انتخاب کنی.",
+    "Import music" to "وارد کردن آهنگ",
+    "Add audio files from this phone to your library" to "افزودن فایل صوتی از این گوشی به کتابخانه",
+    "Album art" to "تصویر آلبوم",
+    "In this file" to "داخل همین فایل"
 )
