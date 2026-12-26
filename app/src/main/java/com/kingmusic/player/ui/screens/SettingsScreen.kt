@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.kingmusic.player.data.AppLanguage
 import com.kingmusic.player.data.BackdropStyle
 import com.kingmusic.player.data.KingTheme
+import com.kingmusic.player.data.ThemeGroup
 import com.kingmusic.player.data.VisualizerStyle
 import com.kingmusic.player.ui.components.GlassPanel
 import com.kingmusic.player.ui.components.KingChip
@@ -152,7 +153,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        KingTheme.ThemeGroup.entries.forEach { group ->
+        ThemeGroup.entries.forEach { group ->
             SectionTitle(t(group.label))
             Spacer(Modifier.height(10.dp))
             KingTheme.entries.filter { it.group == group }.chunked(2).forEach { pair ->
