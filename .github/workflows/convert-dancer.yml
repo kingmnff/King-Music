@@ -20,6 +20,8 @@ jobs:
 
       - name: Unpack and probe
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           rm -rf /tmp/dancer && mkdir -p /tmp/dancer
           unzip -o @dancer.zip -d /tmp/dancer
           SRC=$(find /tmp/dancer -type f \( -name "*.webm" -o -name "*.gif" -o -name "*.mp4" \) | head -n 1)
@@ -31,22 +33,21 @@ jobs:
         run: |
           rm -rf app/src/main/assets/dancer
           mkdir -p app/src/main/assets/dancer
-          # Upscale with Lanczos so edges stay crisp on phone screens, keep the
-          # alpha channel, and emit a numbered PNG sequence for smooth playback.
-          # 360 px keeps the decoded frames small enough for low-RAM phones.
+          # Keep the full source resolution, stack to a smooth 24 fps and keep
+          # the alpha channel so the mascot floats over the album art.
           ffmpeg -y -i "$SRC_PATH" \
-            -vf "fps=20,scale=360:-2:flags=lanczos,format=rgba" \
+            -vf "fps=24,scale=512:-2:flags=lanczos,format=rgba" \
             -compression_level 9 \
             app/src/main/assets/dancer/frame_%04d.png
           COUNT=$(ls app/src/main/assets/dancer | wc -l)
           echo "frames=$COUNT"
           du -sh app/src/main/assets/dancer
-          # Guard: never ship more than 12 MB of frames.
           SIZE_KB=$(du -sk app/src/main/assets/dancer | cut -f1)
-          if [ "$SIZE_KB" -gt 12288 ]; then
+          # Keep the APK reasonable: step down only if the sequence is too heavy.
+          if [ "$SIZE_KB" -gt 28672 ]; then
             rm -rf app/src/main/assets/dancer && mkdir -p app/src/main/assets/dancer
             ffmpeg -y -i "$SRC_PATH" \
-              -vf "fps=12,scale=256:-2:flags=lanczos,format=rgba" \
+              -vf "fps=20,scale=384:-2:flags=lanczos,format=rgba" \
               -compression_level 9 \
               app/src/main/assets/dancer/frame_%04d.png
             du -sh app/src/main/assets/dancer

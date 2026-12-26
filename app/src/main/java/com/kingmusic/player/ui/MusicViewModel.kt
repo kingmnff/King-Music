@@ -352,7 +352,12 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) {
                 list.forEach { song ->
                     val ok = runCatching {
-                        app.contentResolver.delete(song.uri, null, null) > 0
+                        if (song.filePath != null) {
+                            val file = File(song.filePath)
+                            if (file.exists()) file.delete() else false
+                        } else {
+                            app.contentResolver.delete(song.uri, null, null) > 0
+                        }
                     }.getOrElse { false }
                     if (ok) {
                         deleted++
@@ -451,7 +456,7 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
             var handled = 0
             for (song in songs) {
                 if (song.customArtwork != null) continue
-                if (handled >= 40) break
+                if (handled >= 16) break
                 val hasArt = withContext(Dispatchers.IO) {
                     runCatching {
                         song.artworkUri?.let { uri ->
@@ -461,11 +466,12 @@ class MusicViewModel(private val app: KingApp) : AndroidViewModel(app) {
                 }
                 if (hasArt) continue
                 handled++
-                val found = runCatching { CoverFinder.find(app, song) }.getOrDefault(emptyList())
+                val found = runCatching { CoverFinder.find(app, song, includeOnline = true) }
+                    .getOrDefault(emptyList())
                 if (found.isNotEmpty()) {
                     runCatching { repo.saveCustomArtworkBytes(song.id, found.first().bytes) }
                 }
-                kotlinx.coroutines.delay(60)
+                kotlinx.coroutines.delay(100)
             }
             if (handled > 0) repo.refresh()
         }

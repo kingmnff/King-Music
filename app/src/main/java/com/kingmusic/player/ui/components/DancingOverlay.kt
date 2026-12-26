@@ -1,13 +1,13 @@
 package com.kingmusic.player.ui.components
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import com.kingmusic.player.data.AudioEnvelope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The dancing emoji from the uploaded archive, shown over the artwork while a
@@ -49,12 +51,15 @@ fun DancingOverlay(
     isPlaying: Boolean,
     envelope: AudioEnvelope?,
     positionMs: Long,
-    framesPerSecond: Int = 14,
+    framesPerSecond: Int = 24,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val frames = remember { DancerFrames.get(context) }
-    if (frames.isEmpty()) return
+    val frames by produceState<List<ImageBitmap>?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) { DancerFrames.get(context) }
+    }
+    val list = frames.orEmpty()
+    if (list.isEmpty()) return
 
     val tick = remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -71,9 +76,9 @@ fun DancingOverlay(
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val frameMs = (1000L / framesPerSecond.coerceAtLeast(1))
         val index = if (isPlaying) {
-            ((tick.longValue / frameMs) % frames.size).toInt()
+            ((tick.longValue / frameMs) % list.size).toInt()
         } else 0
-        val bmp = frames[index]
+        val bmp = list[index]
 
         val scale = 1f + if (isPlaying) 0.055f * energy else 0f
         val w = size.width

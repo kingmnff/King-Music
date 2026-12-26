@@ -629,7 +629,7 @@ private fun CategoryMenu(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = t("KING MUSIC only needs permission to read the audio files already on this phone. Nothing is uploaded anywhere and the app has no internet permission. You can browse this screen and the settings first, then allow access when you are ready."),
+                        text = t("KING MUSIC only needs permission to read the audio files already on this phone. Nothing is uploaded anywhere. The app connects to the internet only over HTTPS when it looks for original cover art. You can browse this screen and the settings first, then allow access when you are ready."),
                         style = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
                         color = p.muted
                     )
@@ -1579,9 +1579,11 @@ private fun ArtistsGrid(
     ) {
         gridItems(artists, key = { it.key }) { artist ->
             val shape = RoundedCornerShape(cornerFor(theme, 20.dp))
-            val avatarShape = if (theme == com.kingmusic.player.data.KingTheme.WOOD ||
-                theme == com.kingmusic.player.data.KingTheme.CYBER
-            ) RoundedCornerShape(cornerFor(theme, 26.dp)) else CircleShape
+            val avatarShape = if (com.kingmusic.player.ui.theme.isHardTheme(theme)) {
+                RoundedCornerShape(cornerFor(theme, 26.dp))
+            } else {
+                CircleShape
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

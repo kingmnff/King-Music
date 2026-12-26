@@ -196,6 +196,11 @@ fun KingMusicApp(vm: MusicViewModel) {
     fun requestTagWrite(song: Song, title: String, artist: String, album: String) {
         val pending = PendingTagWrite(song, title, artist, album)
         pendingTagWrite = pending
+        if (song.isImported) {
+            pendingTagWrite = null
+            vm.writeTags(song, title, artist, album)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val sender: IntentSender? = TagWriter.createWriteRequest(context, song.uri)
             if (sender == null) {
@@ -232,19 +237,23 @@ fun KingMusicApp(vm: MusicViewModel) {
 
     fun requestDeleteSongs(list: List<Song>) {
         if (list.isEmpty()) return
+        val imported = list.filter { it.isImported }
+        val fromMediaStore = list.filterNot { it.isImported }
+        if (imported.isNotEmpty()) vm.deleteSongs(imported)
+        if (fromMediaStore.isEmpty()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val sender = runCatching {
                 MediaStore.createDeleteRequest(
                     context.contentResolver,
-                    list.map { it.uri }
+                    fromMediaStore.map { it.uri }
                 ).intentSender
             }.getOrNull()
             if (sender == null) {
                 val template = localizedString(language, "Could not delete: %s")
-                vm.noteTagMessage(template.format(list.joinToString(", ") { it.title }))
+                vm.noteTagMessage(template.format(fromMediaStore.joinToString(", ") { it.title }))
                 return
             }
-            pendingDelete = list
+            pendingDelete = fromMediaStore
             runCatching {
                 deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
             }.onFailure {
@@ -252,13 +261,30 @@ fun KingMusicApp(vm: MusicViewModel) {
                 vm.noteTagMessage(localizedString(language, "Could not ask Android for write access."))
             }
         } else {
-            vm.deleteSongs(list)
+            vm.deleteSongs(fromMediaStore)
         }
     }
 
     fun shareSongs(list: List<Song>) {
         if (list.isEmpty()) return
-        val uris = ArrayList<Uri>(list.map { it.uri })
+        val uris = ArrayList<Uri>()
+        list.forEach { song ->
+            if (song.isImported && song.filePath != null) {
+                runCatching {
+                    uris += androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.files",
+                        java.io.File(song.filePath)
+                    )
+                }
+            } else {
+                uris += song.uri
+            }
+        }
+        if (uris.isEmpty()) {
+            vm.noteTagMessage(localizedString(language, "No app can share these files."))
+            return
+        }
         val intent = Intent().apply {
             action = if (uris.size > 1) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND
             type = "audio/*"

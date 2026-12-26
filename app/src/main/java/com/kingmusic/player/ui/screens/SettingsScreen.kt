@@ -357,7 +357,7 @@ fun SettingsScreen(
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), corner = cornerFor(LocalKingTheme.current, 20.dp)) {
             Text(
-                text = t("KING MUSIC is local-first: no account, no ads, no internet permission and no microphone. Only your audio library and the playback notification are requested. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled."),
+                text = t("KING MUSIC is local-first: no account, no ads and no microphone. Your audio library and the playback notification are requested, and the internet is used only over HTTPS to look up cover art when needed. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled."),
                 style = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
                 color = p.muted
             )

@@ -708,7 +708,7 @@ private fun CoverFinderRow(
                         )
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            text = t(candidate.label),
+                            text = coverLabel(candidate),
                             style = TextStyle(fontSize = 9.5.sp),
                             color = p.muted,
                             maxLines = 1,
@@ -724,6 +724,14 @@ private fun CoverFinderRow(
 private fun byteToImageBitmap(bytes: ByteArray) =
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         ?.asImageBitmap()
+
+@Composable
+private fun coverLabel(candidate: CoverFinder.Candidate): String = when (candidate.source) {
+    CoverFinder.Source.EMBEDDED -> t("In this file")
+    CoverFinder.Source.ALBUM_ART -> t("Album art")
+    CoverFinder.Source.FOLDER_IMAGE -> candidate.label
+    CoverFinder.Source.ONLINE -> t("Online") + " · " + candidate.label
+}
 
 @Composable
 private fun rememberCoverBitmap(candidate: CoverFinder.Candidate) =

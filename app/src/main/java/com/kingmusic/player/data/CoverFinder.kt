@@ -3,16 +3,21 @@ package com.kingmusic.player.data
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Finds the "original" cover art for a track, without any network:
+ * Finds the "original" cover art for a track:
  * 1. art embedded in the audio file itself (ID3 APIC, FLAC PICTURE, MP4 covr)
  * 2. images sitting in the same folder with a similar name (cover.jpg, folder.png,
  *    <song name>.jpg, ...)
- * 3. MediaStore's album art as the last fallback.
+ * 3. MediaStore's album art
+ * 4. online artwork search (iTunes / Deezer) when the caller allows network
  *
  * Results are ordered best-first so the picker can show the most likely
  * original cover as the first card.
@@ -27,7 +32,7 @@ object CoverFinder {
         val mime: String? = CoverFinder.sniffImageMime(bytes)
     }
 
-    enum class Source { EMBEDDED, FOLDER_IMAGE, ALBUM_ART }
+    enum class Source { EMBEDDED, FOLDER_IMAGE, ALBUM_ART, ONLINE }
 
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
     private val GENERIC_NAMES = listOf(
@@ -35,21 +40,26 @@ object CoverFinder {
     )
     private val MAX_CANDIDATE_BYTES = 8 * 1024 * 1024
     private val MAX_FOLDER_SCAN = 24
+    private const val MAX_NETWORK_BYTES = 4 * 1024 * 1024
 
     /** Best-first list of original covers for this song. */
-    suspend fun find(context: Context, song: Song): List<Candidate> = kotlinx.coroutines.withContext(
-        kotlinx.coroutines.Dispatchers.IO
-    ) {
+    suspend fun find(
+        context: Context,
+        song: Song,
+        includeOnline: Boolean = true
+    ): List<Candidate> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val found = LinkedHashMap<String, Candidate>()
 
-        runCatching { embeddedCandidates(context, song) }.getOrNull()?.forEach { c ->
-            found.putIfAbsent(c.label.lowercase() + c.bytes.size, c)
+        fun add(c: Candidate) {
+            val key = "${c.source}:${c.label.lowercase()}:${c.bytes.size}:${c.bytes.contentHashCode()}"
+            if (!found.containsKey(key)) found[key] = c
         }
-        runCatching { folderCandidates(song) }.getOrNull()?.forEach { c ->
-            found.putIfAbsent(c.label.lowercase() + c.bytes.size, c)
-        }
-        runCatching { albumArtCandidate(context, song) }.getOrNull()?.let { c ->
-            found.putIfAbsent(c.label.lowercase() + c.bytes.size, c)
+
+        runCatching { embeddedCandidates(context, song) }.getOrNull()?.forEach(::add)
+        runCatching { folderCandidates(song) }.getOrNull()?.forEach(::add)
+        runCatching { albumArtCandidate(context, song) }.getOrNull()?.let(::add)
+        if (includeOnline) {
+            runCatching { onlineCandidates(song) }.getOrNull()?.forEach(::add)
         }
 
         found.values.toList()
@@ -326,6 +336,130 @@ object CoverFinder {
         )
     }
 
+    // ---- 4. online artwork search (HTTPS, no API key) ----
+
+    private fun onlineCandidates(song: Song): List<Candidate> {
+        val artist = song.artist.takeUnless { it.equals("Unknown Artist", true) }.orEmpty()
+        val query = listOf(artist, song.title).filter { it.isNotBlank() }.joinToString(" ")
+        if (query.isBlank()) return emptyList()
+        val collected = LinkedHashMap<Int, Candidate>()
+        fun merge(list: List<Candidate>) {
+            list.forEach { c ->
+                val key = c.bytes.contentHashCode()
+                if (!collected.containsKey(key)) collected[key] = c
+            }
+        }
+        runCatching { searchItunes(query) }.getOrNull()?.let(::merge)
+        if (collected.size < 3) {
+            runCatching { searchDeezer(query) }.getOrNull()?.let(::merge)
+        }
+        return collected.values.take(6)
+    }
+
+    private fun searchItunes(query: String): List<Candidate> {
+        val url = "https://itunes.apple.com/search?term=${encode(query)}&media=music&entity=song&limit=12"
+        val body = httpsGet(url, 512 * 1024)?.toString(Charsets.UTF_8) ?: return emptyList()
+        val results = JSONObject(body).optJSONArray("results") ?: return emptyList()
+        val out = LinkedHashMap<String, Candidate>()
+        for (i in 0 until results.length()) {
+            if (out.size >= 6) break
+            val o = results.optJSONObject(i) ?: continue
+            val art100 = o.optString("artworkUrl100").takeIf { it.startsWith("https://") } ?: continue
+            val high = art100
+                .replace("100x100bb", "600x600bb")
+                .replace("100x100", "600x600")
+            val album = o.optString("collectionName").ifBlank { o.optString("trackName") }
+            val key = album.lowercase() + "|" + o.optString("artistName").lowercase()
+            if (out.containsKey(key)) continue
+            val bytes = httpsGet(high, MAX_NETWORK_BYTES) ?: continue
+            if (bytes.size < 64 || sniffImageMime(bytes) == null) continue
+            out[key] = Candidate(
+                source = Source.ONLINE,
+                bytes = bytes,
+                label = album.ifBlank { "Original cover" }.take(48)
+            )
+        }
+        return out.values.toList()
+    }
+
+    private fun searchDeezer(query: String): List<Candidate> {
+        val url = "https://api.deezer.com/search?q=${encode(query)}&limit=12"
+        val body = httpsGet(url, 512 * 1024)?.toString(Charsets.UTF_8) ?: return emptyList()
+        val data = JSONObject(body).optJSONArray("data") ?: return emptyList()
+        val out = LinkedHashMap<String, Candidate>()
+        for (i in 0 until data.length()) {
+            if (out.size >= 4) break
+            val item = data.optJSONObject(i) ?: continue
+            val album = item.optJSONObject("album") ?: continue
+            val cover = (album.optString("cover_xl").ifBlank { album.optString("cover_big") })
+                .takeIf { it.startsWith("https://") } ?: continue
+            val albumTitle = album.optString("title").ifBlank { item.optString("title") }
+            val artistName = item.optJSONObject("artist")?.optString("name").orEmpty()
+            val key = albumTitle.lowercase() + "|" + artistName.lowercase()
+            if (out.containsKey(key)) continue
+            val bytes = httpsGet(cover, MAX_NETWORK_BYTES) ?: continue
+            if (bytes.size < 64 || sniffImageMime(bytes) == null) continue
+            out[key] = Candidate(
+                source = Source.ONLINE,
+                bytes = bytes,
+                label = albumTitle.ifBlank { "Original cover" }.take(48)
+            )
+        }
+        return out.values.toList()
+    }
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    private fun httpsGet(url: String, maxBytes: Int): ByteArray? {
+        var current = url
+        var redirects = 0
+        while (redirects < 4) {
+            if (!current.startsWith("https://", ignoreCase = true)) return null
+            val conn = runCatching { URL(current).openConnection() as HttpURLConnection }.getOrNull()
+                ?: return null
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 8000
+            conn.readTimeout = 10000
+            conn.setRequestProperty("User-Agent", "KingMusic/1.4 (Android)")
+            conn.setRequestProperty("Accept", "application/json, image/*")
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: return null
+                    current = if (loc.startsWith("https://", ignoreCase = true) ||
+                        loc.startsWith("http://", ignoreCase = true)
+                    ) {
+                        loc
+                    } else {
+                        URL(URL(current), loc).toString()
+                    }
+                    redirects++
+                    continue
+                }
+                if (code !in 200..299) return null
+                conn.inputStream.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val buf = ByteArray(32 * 1024)
+                    var total = 0
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > maxBytes) return null
+                        out.write(buf, 0, n)
+                    }
+                    return out.toByteArray()
+                }
+            } catch (_: Throwable) {
+                return null
+            } finally {
+                runCatching { conn.disconnect() }
+            }
+        }
+        return null
+    }
+
     fun sniffImageMime(bytes: ByteArray): String? {
         if (bytes.size < 4) return null
         return when {
@@ -336,9 +470,5 @@ object CoverFinder {
                 bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() -> "image/webp"
             else -> null
         }
-    }
-
-    private fun <K, V> MutableMap<K, V>.putIfAbsent(key: K, value: V) {
-        if (!containsKey(key)) put(key, value)
     }
 }

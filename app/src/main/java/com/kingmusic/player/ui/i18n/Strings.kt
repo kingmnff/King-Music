@@ -90,7 +90,7 @@ private val PersianStrings: Map<String, String> = mapOf(
     "Good evening" to "شب بخیر",
     "%s — pick a shelf to open" to "%s — یک بخش را برای باز کردن انتخاب کن",
     "Your music, your rules" to "موسیقی تو، قانون تو",
-    "KING MUSIC only needs permission to read the audio files already on this phone. Nothing is uploaded anywhere and the app has no internet permission. You can browse this screen and the settings first, then allow access when you are ready." to "KING MUSIC فقط برای خواندن فایل‌های صوتی موجود روی همین گوشی به مجوز نیاز دارد. هیچ چیزی جایی ارسال نمی‌شود و برنامه مجوز اینترنت هم ندارد. می‌توانی اول همین صفحه و تنظیمات را ببینی و هر وقت آماده بودی دسترسی را بدهی.",
+    "KING MUSIC only needs permission to read the audio files already on this phone. Nothing is uploaded anywhere. The app connects to the internet only over HTTPS when it looks for original cover art. You can browse this screen and the settings first, then allow access when you are ready." to "KING MUSIC فقط برای خواندن فایل‌های صوتی موجود روی همین گوشی به مجوز نیاز دارد. هیچ چیزی جایی ارسال نمی‌شود. برنامه فقط برای پیدا کردن کاور اصلی، از طریق HTTPS به اینترنت وصل می‌شود. می‌توانی اول همین صفحه و تنظیمات را ببینی و هر وقت آماده بودی دسترسی را بدهی.",
     "Allow music access" to "اجازه دسترسی به موسیقی",
     "Your library" to "کتابخانه تو",
     "%d tracks · %d albums · %d artists" to "%d آهنگ · %d آلبوم · %d هنرمند",
@@ -151,7 +151,7 @@ private val PersianStrings: Map<String, String> = mapOf(
     "1 track found on this device" to "۱ آهنگ روی این دستگاه پیدا شد",
     "%d tracks found on this device" to "%d آهنگ روی این دستگاه پیدا شد",
     "Privacy & security" to "حریم خصوصی و امنیت",
-    "KING MUSIC is local-first: no account, no ads, no internet permission and no microphone. Only your audio library and the playback notification are requested. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled." to "KING MUSIC محلی است: بدون حساب، بدون تبلیغ، بدون مجوز اینترنت و بدون میکروفون. فقط کتابخانه صوتی و اعلان پخش درخواست می‌شود. ویرایش‌ها داخل برنامه نگه داشته می‌شوند و فایل صوتی تنها وقتی دست می‌خورد که خودت نوشتن تگ‌ها را انتخاب کنی. پشتیبان‌گیری خودکار غیرفعال است.",
+    "KING MUSIC is local-first: no account, no ads and no microphone. Your audio library and the playback notification are requested, and the internet is used only over HTTPS to look up cover art when needed. Edits are stored inside the app, and the audio file itself is touched only when you explicitly choose to write its tags. Backups of app data are disabled." to "KING MUSIC محلی است: بدون حساب، بدون تبلیغ و بدون میکروفون. فقط کتابخانه صوتی و اعلان پخش درخواست می‌شود و اینترنت تنها در صورت نیاز و از طریق HTTPS برای پیدا کردن کاور استفاده می‌شود. ویرایش‌ها داخل برنامه نگه داشته می‌شوند و فایل صوتی تنها وقتی دست می‌خورد که خودت نوشتن تگ‌ها را انتخاب کنی. پشتیبان‌گیری خودکار غیرفعال است.",
     "About" to "درباره",
     "A local-first music player built for long evenings and loud bass." to "یک پخش‌کننده موسیقی محلی برای شب‌های طولانی و بیس‌های بلند.",
     "Theme" to "تم",
@@ -251,6 +251,7 @@ private val PersianStrings: Map<String, String> = mapOf(
     "Track B" to "آهنگ دوم",
 
     // ---------- themes / game themes ----------
+    "Themes" to "تم‌ها",
     "Game themes" to "تم‌های بازی",
     "Minecraft" to "ماینکرافت",
     "Blocks, grass and pixel corners" to "مکعب، چمن و گوشه‌های پیکسلی",
@@ -267,5 +268,6 @@ private val PersianStrings: Map<String, String> = mapOf(
     "Import music" to "وارد کردن آهنگ",
     "Add audio files from this phone to your library" to "افزودن فایل صوتی از این گوشی به کتابخانه",
     "Album art" to "تصویر آلبوم",
-    "In this file" to "داخل همین فایل"
+    "In this file" to "داخل همین فایل",
+    "Online" to "آنلاین"
 )

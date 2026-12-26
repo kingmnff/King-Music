@@ -8,6 +8,10 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+
+    <!-- Used only over HTTPS to look up original cover art when a song has no
+         picture or the listener asks to find one. No account or analytics. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only used on Android 10 and older if the user explicitly chooses to write
          edited tags back into the original audio file. -->
     <uses-permission
@@ -68,5 +72,15 @@
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>
