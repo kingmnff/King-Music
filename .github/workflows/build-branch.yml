@@ -1,0 +1,70 @@
+name: Build branch APK
+
+on:
+  push:
+    branches: [smooth-equalizer]
+  workflow_dispatch:
+
+concurrency:
+  group: build-branch
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug and release APKs
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug assembleRelease --console=plain 2>&1 | tee gradle-build.log
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          echo "=== errors ==="
+          grep -nE "^e: |error:|What went wrong|Execution failed|> Task .* FAILED" gradle-build.log | head -n 100 || true
+          echo "=== context ==="
+          grep -nE "^e: " -A 4 gradle-build.log | head -n 160 || true
+          exit 1
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: king-music-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Publish APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-themes-${{ github.run_number }}
+          name: KING MUSIC game themes ${{ github.run_number }}
+          body: |
+            Install `app-debug.apk` (debug-signed, installs on any phone).
+            `app-release-unsigned.apk` is the release build without a signature.
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: true
